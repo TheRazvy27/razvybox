@@ -2,32 +2,40 @@
 
 A cross-platform, zero-dependency browser partybox of tabletop classics rendered as dense, multi-shaded **colored ASCII art** on an HTML5 HiDPI `<canvas>` — playable on **Windows, macOS, Linux, iOS, and Android** (solo vs. AI bots, local hotseat, LAN Wi-Fi, or remote over the Internet).
 
-Currently includes **2 full games** (with more on the way!):
+Currently includes **7 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas**:
 
 ---
 
 ## Included Games
 
 ### 1. Carcassonne (`2–5` Players · `2–6` with Inns & Cathedrals)
-- **48×24 Procedural Colored ASCII Renderer:** `192×192` supersampled scene painter with offscreen caching, `3×3`/`5×3` multi-character figure sprites, toggleable **CRT Glow / Phosphor Bloom**, and ambient animations.
-- **Complete 201-Tile Catalog & 12-Port Topology:**
-  - **Base Game** (`72` tiles, including `8` Garden variants)
-  - **The Abbot & Gardens** (default ON)
-  - **The River** (`12` tiles)
-  - **Inns & Cathedrals** (`18` tiles — unlocks the **6th player**)
-  - **Traders & Builders** (`24` tiles)
-  - **The Princess & the Dragon** (`30` tiles)
-  - **The Tower** (`18` tiles)
-  - **Abbey & Mayor** (`12` draw tiles + `1` Abbey reserve tile/player)
-  - **20th Anniversary Expansion** (`15` tiles)
-- **Free 8-Color Swatch Picker:** Choose from 8 neon-readable player colors with automatic collision swapping.
+- **96×48 (`2×`) / 48×24 (`1×`) Procedural Colored ASCII Renderer:** Supersampled scene painter with LRU offscreen caching, `3×3`/`5×3` multi-character figure sprites, toggleable **CRT Glow / Phosphor Bloom**, and ambient animations.
+- **Complete 201-Tile Catalog & 12-Port Topology:** Base (`72` tiles incl. `8` Gardens), Abbot & Gardens, The River (`12`), Inns & Cathedrals (`18` — unlocks **6th player**), Traders & Builders (`24`), Princess & Dragon (`30`), The Tower (`18`), Abbey & Mayor (`12` + reserve Abbeys), and 20th Anniversary (`15`).
+- **Free 8-Color Swatch Picker:** Neon-readable player colors with automatic collision swapping.
 
 ### 2. Saboteur & Saboteur 2 (`3–10` Players · `2–12` with Saboteur 2)
-- **32×22 Portrait Colored ASCII Mine Renderer:** Glowing timber tunnels, rock walls, dead-end cave-ins, Start Ladder, `? VAULT ?` Goal doors, Bridges, Blue/Green Doors, Ladders, Crystals, and private Map peek badges.
-- **Full Base + Saboteur 2 Expansion:**
-  - **Base (`110` cards):** `44` path cards, `27` action cards (Break/Fix Tools, Dual-Fix, Map, Rockfall), `11` roles, `28` gold cards.
-  - **Saboteur 2 (`+50` cards & `15` roles):** Bridges, Double-Bends, Ladders, Blue/Green Doors, Mixed paths, `10` Crystals, Theft, Hands Off, Trapped, Free at Last, Swap Hands, Inspection, Swap Hats, 2-card Self-Cleanse, `1–3` card Cycle Pass, and `5/4/3/2/1` GP payouts.
-- **Per-Seat Private Sync & Privacy Curtain:** Remote players only receive their own secret hand, role, and Map/Inspection peeks; local multi-human games include an optional Pass-and-Play Privacy Curtain.
+- **64×44 (`2×`) / 32×22 (`1×`) Portrait Colored ASCII Mine Renderer:** Glowing timber tunnels, rock walls, dead-end cave-ins, Start Ladder, `? VAULT ?` Goal doors, Bridges, Blue/Green Doors, Ladders, Crystals, and private Map peek badges.
+- **Full Base + Saboteur 2 Expansion:** `110` Base cards + `50` Saboteur 2 path/action cards, `15` replacement roles, 2-card Self-Cleanse, `1–3` card Cycle Pass, and `5/4/3/2/1` GP payouts.
+
+### 3. Love Letter (`2–4` Classic / `2–6` Expanded)
+- **48×32 (`2×`) / 24×16 (`1×`) Colored ASCII Tarot Cards:** Jewel-toned character portraits with live Remaining Card Reference Tracker.
+- **Both Editions:** Classic 16-card (`1–8`) and Expanded 21-card (`0` Spy, `6` Chancellor, `1–9`), Countess mandatory rule, Handmaid protection (including Prince self-target), Priest/Baron private notices, and Spy round-end bonus.
+
+### 4. Skull (`3–6` Players)
+- **44×24 (`2×`) / 22×12 (`1×`) ASCII Coaster Medallions:** Embossed card backs, neon Flowers, crimson-ivory Skulls, Rose point mats, and Skull-hit flash.
+- **Simultaneous Opening Place & Bidding:** Mandatory own-stack-first reveal, blind pool disc loss on opponent Skull, and `2`-point / last-survivor win.
+
+### 5. Coup (`2–6` Players)
+- **44×28 (`2×`) / 22×14 (`1×`) Cyber-Dystopian ASCII Portraits:** Struck-through overlays on lost Influence, Action/Counteraction Cheat Sheet, and AI bots.
+- **Real-Time Challenge & Block Windows:** Configurable reaction timer (`5s / 8s / 12s / No Timer`) with live ASCII countdown bar, `CHALLENGE_ACTION`, `BLOCK_ACTION`, `CHALLENGE_BLOCK`, Assassin 3-coin refund rule, and Ambassador Exchange.
+
+### 6. Azul (`2–4` Players)
+- **16×8 (`2×`) / 8×4 (`1×`) Stained-Glass ASCII Mosaics:** Colorblind-accessible distinct geometric patterns per color (`BLUE`, `YELLOW`, `RED`, `BLACK`, `TEAL`), circular Factory rings, and live Pattern Line overflow previews.
+- **Exact Rules & AI:** `100`-tile Bag/Lid cycle, `1ST` Player Marker, exact horizontal + vertical cross-chain wall scoring, Floor Line penalties, and row/column/color end-game bonuses.
+
+### 7. Deep Sea Adventure (`2–6` Players)
+- **96-Col (`2×`) / 48-Col (`1×`) Bioluminescent ASCII Ocean Trench:** Surface Submarine, neon Oxygen Pressure Gauge (`25 O₂`), S-curve trench depth zones, rising air bubbles, and tethered divers.
+- **3-Round Push-Your-Luck:** Shared O₂ drain, `0`-O₂ finish-turn rule, diver leapfrogging, face-down unbanked chips, 3-chip drowned bundles, and blank-chip path compression.
 
 ---
 

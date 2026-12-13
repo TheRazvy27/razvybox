@@ -1,6 +1,8 @@
 import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
+import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CoupUI } from './games/coup/render/ui.js';
+import { DeepSeaUI } from './games/deepsea/render/ui.js';
 import { LoveLetterUI } from './games/loveletter/render/ui.js';
 import { SaboteurUI } from './games/saboteur/render/ui.js';
 import { SkullUI } from './games/skull/render/ui.js';
@@ -116,13 +118,26 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
       prejoinedLobby,
       onBackToHub: () => showHub(),
     });
-  } else if (gameId === 'loveletter' || gameId === 'skull' || gameId === 'coup') {
+  } else if (
+    gameId === 'loveletter' ||
+    gameId === 'skull' ||
+    gameId === 'coup' ||
+    gameId === 'azul' ||
+    gameId === 'deepsea'
+  ) {
     document.getElementById('setup-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'none';
     document.getElementById('saboteur-root').style.display = 'none';
     const partyRoot = document.getElementById('party-root');
     partyRoot.style.display = 'block';
-    const UIClass = gameId === 'loveletter' ? LoveLetterUI : gameId === 'skull' ? SkullUI : CoupUI;
+    const UIMap = {
+      loveletter: LoveLetterUI,
+      skull: SkullUI,
+      coup: CoupUI,
+      azul: AzulUI,
+      deepsea: DeepSeaUI,
+    };
+    const UIClass = UIMap[gameId];
     activeGameUI = new UIClass(partyRoot, {
       mpClient,
       prejoinedLobby,
@@ -161,6 +176,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('hub-pick-ll').addEventListener('click', () => launchGame('loveletter'));
   document.getElementById('hub-pick-skull').addEventListener('click', () => launchGame('skull'));
   document.getElementById('hub-pick-coup').addEventListener('click', () => launchGame('coup'));
+  document.getElementById('hub-pick-azul').addEventListener('click', () => launchGame('azul'));
+  document.getElementById('hub-pick-dsa').addEventListener('click', () => launchGame('deepsea'));
 
   document.getElementById('hub-join-btn').addEventListener('click', async () => {
     const code = document.getElementById('hub-join-code').value.trim().toUpperCase();
