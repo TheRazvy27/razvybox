@@ -1,6 +1,9 @@
 import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
+import { CoupUI } from './games/coup/render/ui.js';
+import { LoveLetterUI } from './games/loveletter/render/ui.js';
 import { SaboteurUI } from './games/saboteur/render/ui.js';
+import { SkullUI } from './games/skull/render/ui.js';
 import { MultiplayerClient } from './net/multiplayer.js';
 
 let activeGameUI = null;
@@ -22,6 +25,7 @@ function showHub() {
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('game-screen').style.display = 'none';
   document.getElementById('saboteur-root').style.display = 'none';
+  document.getElementById('party-root').style.display = 'none';
   document.getElementById('hub-screen').style.display = 'flex';
   updateHubGfxButton();
   startEmblemAnimation();
@@ -104,6 +108,7 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
   if (gameId === 'saboteur') {
     document.getElementById('setup-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'none';
+    document.getElementById('party-root').style.display = 'none';
     const sabRoot = document.getElementById('saboteur-root');
     sabRoot.style.display = 'block';
     activeGameUI = new SaboteurUI(sabRoot, {
@@ -111,8 +116,21 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
       prejoinedLobby,
       onBackToHub: () => showHub(),
     });
+  } else if (gameId === 'loveletter' || gameId === 'skull' || gameId === 'coup') {
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('game-screen').style.display = 'none';
+    document.getElementById('saboteur-root').style.display = 'none';
+    const partyRoot = document.getElementById('party-root');
+    partyRoot.style.display = 'block';
+    const UIClass = gameId === 'loveletter' ? LoveLetterUI : gameId === 'skull' ? SkullUI : CoupUI;
+    activeGameUI = new UIClass(partyRoot, {
+      mpClient,
+      prejoinedLobby,
+      onBackToHub: () => showHub(),
+    });
   } else {
     document.getElementById('saboteur-root').style.display = 'none';
+    document.getElementById('party-root').style.display = 'none';
     document.getElementById('setup-screen').style.display = 'flex';
     activeGameUI = new CarcassonneUI({
       mpClient,
@@ -140,6 +158,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('hub-pick-carc').addEventListener('click', () => launchGame('carcassonne'));
   document.getElementById('hub-pick-sab').addEventListener('click', () => launchGame('saboteur'));
+  document.getElementById('hub-pick-ll').addEventListener('click', () => launchGame('loveletter'));
+  document.getElementById('hub-pick-skull').addEventListener('click', () => launchGame('skull'));
+  document.getElementById('hub-pick-coup').addEventListener('click', () => launchGame('coup'));
 
   document.getElementById('hub-join-btn').addEventListener('click', async () => {
     const code = document.getElementById('hub-join-code').value.trim().toUpperCase();

@@ -37,3 +37,26 @@ export function shuffleArray(array, rngState) {
   }
   return { result, rngState: state };
 }
+
+export function createRNG(seed) {
+  let state = typeof seed === 'number' && Number.isFinite(seed) ? (seed >>> 0) || 0x9e3779b9 : hashSeed(seed);
+  return {
+    getState() {
+      return state;
+    },
+    next() {
+      const step = nextRandom(state);
+      state = step.nextState;
+      return step.value;
+    },
+    int(min, max) {
+      return min + Math.floor(this.next() * (max - min + 1));
+    },
+    shuffle(arr) {
+      const res = shuffleArray(arr, state);
+      state = res.rngState;
+      for (let i = 0; i < arr.length; i++) arr[i] = res.result[i];
+      return arr;
+    },
+  };
+}
