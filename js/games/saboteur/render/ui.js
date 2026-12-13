@@ -1,3 +1,4 @@
+import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from '../../../core/ascii-atlas.js';
 import { playTurnChime } from '../../../core/audio.js';
 import {
   createColorSwatchPicker,
@@ -57,6 +58,13 @@ export class SaboteurUI {
     this.viewport = null;
     this.botTimer = null;
     this._keyHandler = null;
+    this._unsubGfx = onGfxQualityChange(() => {
+      if (this.state && this.mode === 'game') {
+        const btn = this.root.querySelector('#sab-gfx');
+        if (btn) btn.textContent = isUltraQuality() ? '2×' : '1×';
+        this.renderGame();
+      }
+    });
 
     this.mp = opts.mpClient || new MultiplayerClient({});
     this.mp.callbacks = {
@@ -102,6 +110,10 @@ export class SaboteurUI {
     if (this.botTimer) clearTimeout(this.botTimer);
     this.mp.stopPolling();
     if (this.viewport) this.viewport.destroy();
+    if (this._unsubGfx) {
+      this._unsubGfx();
+      this._unsubGfx = null;
+    }
     if (this._keyHandler) {
       window.removeEventListener('keydown', this._keyHandler);
       this._keyHandler = null;
@@ -382,6 +394,7 @@ export class SaboteurUI {
           <div style="display:flex;gap:4px;">
             ${isMultiplayer ? '<span id="sab-conn-pill" class="mp-status-pill" style="position:static;">Connected</span>' : ''}
             <button id="sab-recenter" class="btn btn-sm" title="Recenter">⌖</button>
+            <button id="sab-gfx" class="btn btn-sm" title="Toggle 1x / 2x Quality">${isUltraQuality() ? '2×' : '1×'}</button>
             <button id="sab-glow" class="btn btn-sm">Glow</button>
             <button id="sab-exit" class="btn btn-sm">Hub</button>
           </div>
@@ -413,6 +426,7 @@ export class SaboteurUI {
       this._updateRolePill();
     };
     this.root.querySelector('#sab-recenter').onclick = () => this.viewport.centerOnMine();
+    this.root.querySelector('#sab-gfx').onclick = () => toggleGfxQuality();
     this.root.querySelector('#sab-glow').onclick = () => {
       this.viewport.glowMode = !this.viewport.glowMode;
       this.renderHandDock();

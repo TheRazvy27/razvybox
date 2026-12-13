@@ -582,8 +582,18 @@ input[type="text"] {
 
 .hub-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.hub-card-soon {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.hub-card-soon:hover {
+  transform: none;
+  border-color: var(--panel-border);
 }
 
 .hub-card {

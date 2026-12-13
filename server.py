@@ -199,10 +199,12 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
         elif action_name == "state":
             self.handle_state(code, body)
 
+    VALID_GAME_IDS = ("carcassonne", "saboteur", "loveletter", "skull", "coup", "azul", "deepsea")
+
     def handle_create_room(self, body):
         host_name = str(body.get("name") or "Host").strip()[:24] or "Host"
         game_id = str(body.get("gameId") or "carcassonne").strip().lower()
-        if game_id not in ("carcassonne", "saboteur"):
+        if game_id not in self.VALID_GAME_IDS:
             game_id = "carcassonne"
 
         with ROOMS_LOCK:
@@ -378,7 +380,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
             if caller["role"] == "host":
                 if "gameId" in body and room["status"] == "LOBBY":
                     new_gid = str(body["gameId"]).strip().lower()
-                    if new_gid in ("carcassonne", "saboteur") and new_gid != room.get("gameId"):
+                    if new_gid in self.VALID_GAME_IDS and new_gid != room.get("gameId"):
                         room["gameId"] = new_gid
                 if "config" in body and isinstance(body["config"], dict):
                     room["config"] = body["config"]

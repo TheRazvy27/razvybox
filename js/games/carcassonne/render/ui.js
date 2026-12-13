@@ -1,3 +1,4 @@
+import { getGfxQuality, isUltraQuality, onGfxQualityChange, toggleGfxQuality } from '../../../core/ascii-atlas.js';
 import { playTurnChime } from '../../../core/audio.js';
 import {
   createColorSwatchPicker,
@@ -79,6 +80,12 @@ export class CarcassonneUI {
     this.lastActiveSeat = -1;
     this.activeDrawerTab = null;
     this._keyHandler = null;
+    this._unsubGfx = onGfxQualityChange(() => {
+      if (!this._destroyed) {
+        this._updateGfxBtn();
+        if (this.state) this.refreshUI();
+      }
+    });
     this._destroyed = false;
 
     this.viewport = new BoardViewport(document.getElementById('board-canvas'), {
@@ -133,6 +140,10 @@ export class CarcassonneUI {
     if (this.autoSkipTimer) clearTimeout(this.autoSkipTimer);
     this.mp.stopPolling();
     this.viewport.stopLoop();
+    if (this._unsubGfx) {
+      this._unsubGfx();
+      this._unsubGfx = null;
+    }
     if (this._keyHandler) {
       window.removeEventListener('keydown', this._keyHandler);
       this._keyHandler = null;
@@ -580,6 +591,14 @@ export class CarcassonneUI {
 
     glowBtn.addEventListener('click', () => this.toggleGlow());
 
+    const gfxBtn = document.getElementById('btn-toggle-gfx');
+    if (gfxBtn) {
+      this._updateGfxBtn();
+      gfxBtn.addEventListener('click', () => {
+        toggleGfxQuality();
+      });
+    }
+
     const animBtn = document.getElementById('btn-toggle-anim');
     animBtn.addEventListener('click', () => {
       this.viewport.animateAmbient = !this.viewport.animateAmbient;
@@ -656,6 +675,14 @@ export class CarcassonneUI {
       }
     };
     window.addEventListener('keydown', this._keyHandler);
+  }
+
+  _updateGfxBtn() {
+    const gfxBtn = document.getElementById('btn-toggle-gfx');
+    if (!gfxBtn) return;
+    const ultra = isUltraQuality();
+    gfxBtn.classList.toggle('active', ultra);
+    gfxBtn.textContent = ultra ? 'GFX: Ultra 2×' : 'GFX: Std 1×';
   }
 
   toggleGlow() {
@@ -1246,6 +1273,14 @@ export class CarcassonneUI {
         body.appendChild(invBtn);
       }
 
+      const gfxBtn = document.createElement('button');
+      gfxBtn.className = 'btn';
+      gfxBtn.textContent = isUltraQuality() ? 'GFX: Ultra 2× (96×48)' : 'GFX: Std 1× (48×24)';
+      gfxBtn.addEventListener('click', () => {
+        toggleGfxQuality();
+        gfxBtn.textContent = isUltraQuality() ? 'GFX: Ultra 2× (96×48)' : 'GFX: Std 1× (48×24)';
+      });
+
       const glowBtn = document.createElement('button');
       glowBtn.className = 'btn';
       glowBtn.textContent = `CRT Glow: ${this.viewport.glowMode ? 'ON' : 'OFF'}`;
@@ -1280,7 +1315,7 @@ export class CarcassonneUI {
       exitBtn.textContent = 'Exit to Main Menu';
       exitBtn.addEventListener('click', () => this.exitToMenu());
 
-      body.append(glowBtn, muteBtn, helpBtn, expBtn, exitBtn);
+      body.append(gfxBtn, glowBtn, muteBtn, helpBtn, expBtn, exitBtn);
     }
   }
 

@@ -1,23 +1,23 @@
 /**
- * 48x24 High-Resolution Colored ASCII Shader & Offscreen Tile Cache
- * Upgrade specification: update.md §4 (192x192 supersampled -> 48x24 colored ASCII)
+ * Adaptive 48x24 (1x) / 96x48 (Ultra 2x) Colored ASCII Shader & LRU Tile Cache
+ * SDD-08 §1 (REQ-GFX-001..005)
  */
 
+import {
+  isUltraQuality,
+  LRUCanvasCache,
+  onGfxQualityChange,
+  rasterizeAsciiGridToCanvas,
+} from '../../../core/ascii-atlas.js';
 import { rotateAnchor, rotatePort, PORT_EDGE } from '../data/tile-helpers.js';
 
-export const COLS = 48;
-export const ROWS = 24;
-export const SUPERSAMPLE_W = 192; // 48 * 4
-export const SUPERSAMPLE_H = 192; // 24 * 8
-
-// Cell pixel size at base 1.0x zoom (1:2 char aspect -> 48*8 = 384, 24*16 = 384 square)
 export const BASE_CELL_W = 8;
 export const BASE_CELL_H = 16;
-export const TILE_PX_SIZE = COLS * BASE_CELL_W; // 384x384 logical px per tile at 1.0x
+export const TILE_PX_SIZE = 384; // Fixed world px size (48*8 at 1x, 96*4 at 2x)
 
-const FONT_FAMILY = '"SF Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "Roboto Mono", monospace';
+const FONT_FAMILY =
+  '"SF Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "Roboto Mono", monospace';
 
-// Material IDs
 const MAT = {
   FIELD: 0,
   CITY_WALL: 1,
@@ -68,18 +68,39 @@ const RAMPS = {
   [MAT.GARDEN]: ';o+@*',
 };
 
-const tileCache = new Map();
-let sceneCanvas = null;
-let sceneCtx = null;
+const tileCache = new LRUCanvasCache();
+const supBuffers = new Map();
 
-function getSceneBuffer() {
-  if (!sceneCanvas) {
-    sceneCanvas = document.createElement('canvas');
-    sceneCanvas.width = SUPERSAMPLE_W;
-    sceneCanvas.height = SUPERSAMPLE_H;
-    sceneCtx = sceneCanvas.getContext('2d', { willReadFrequently: true });
+onGfxQualityChange(() => {
+  tileCache.clear();
+});
+
+export function clearTileCache() {
+  tileCache.clear();
+}
+
+function getQualityMetrics(ultra) {
+  const cols = ultra ? 96 : 48;
+  const rows = ultra ? 48 : 24;
+  const supW = cols * 4;
+  const supH = rows * 8;
+  const cellW = TILE_PX_SIZE / cols;
+  const cellH = TILE_PX_SIZE / rows;
+  return { cols, rows, supW, supH, cellW, cellH, u: cols / 48, ultra };
+}
+
+function getSceneBuffer(supW, supH) {
+  const key = `${supW}x${supH}`;
+  let entry = supBuffers.get(key);
+  if (!entry) {
+    const canvas = document.createElement('canvas');
+    canvas.width = supW;
+    canvas.height = supH;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    entry = { canvas, ctx };
+    supBuffers.set(key, entry);
   }
-  return { canvas: sceneCanvas, ctx: sceneCtx };
+  return entry;
 }
 
 function hash2D(x, y, seed) {
@@ -97,73 +118,38 @@ function tileSeed(tileId) {
   return h >>> 0;
 }
 
-export function clearTileCache() {
-  tileCache.clear();
-}
-
 /**
- * Get (or procedurally generate and cache) the 48x24 ASCII rasterized canvas for (tileDef, rot, glowMode, abbotEnabled).
+ * Get (or procedurally generate and cache) the 48x24 (1x) or 96x48 (Ultra 2x) ASCII canvas.
  */
 export function getCachedTileCanvas(tileDef, rot, glowMode, dpr = 1, abbotEnabled = true) {
+  const ultra = isUltraQuality();
   const scale = Math.min(2, Math.max(1, dpr));
-  const key = `${tileDef.id}_${rot}_${glowMode ? 1 : 0}_${abbotEnabled ? 1 : 0}_${scale}`;
+  const key = `${tileDef.id}_${rot}_${glowMode ? 1 : 0}_${abbotEnabled ? 1 : 0}_${ultra ? '2x' : '1x'}_${scale}`;
   const cached = tileCache.get(key);
   if (cached) return cached;
 
-  const grid = generateAsciiGrid(tileDef, rot, abbotEnabled);
-  const out = document.createElement('canvas');
-  out.width = TILE_PX_SIZE * scale;
-  out.height = TILE_PX_SIZE * scale;
+  const m = getQualityMetrics(ultra);
+  const grid = generateAsciiGrid(tileDef, rot, abbotEnabled, m);
+  const out = rasterizeAsciiGridToCanvas(grid, m.cols, m.rows, m.cellW, m.cellH, glowMode, scale);
+
   const ctx = out.getContext('2d');
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = '#04060a';
-  ctx.fillRect(0, 0, TILE_PX_SIZE, TILE_PX_SIZE);
-
-  ctx.font = `bold 13px ${FONT_FAMILY}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  if (glowMode) {
-    ctx.shadowBlur = 4;
-  }
-
-  for (let r = 0; r < ROWS; r++) {
-    const py = r * BASE_CELL_H + BASE_CELL_H * 0.5;
-    for (let c = 0; c < COLS; c++) {
-      const cell = grid[r][c];
-      if (cell.ch === ' ') continue;
-      const px = c * BASE_CELL_W + BASE_CELL_W * 0.5;
-      ctx.fillStyle = cell.color;
-      if (glowMode) {
-        ctx.shadowColor = cell.color;
-      }
-      ctx.fillText(cell.ch, px, py);
-    }
-  }
-
-  ctx.shadowBlur = 0;
-
-  // Subtle corner tile-boundary ticks
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
-  ctx.fillRect(0, 0, 2, 2);
-  ctx.fillRect(TILE_PX_SIZE - 2, 0, 2, 2);
-  ctx.fillRect(0, TILE_PX_SIZE - 2, 2, 2);
-  ctx.fillRect(TILE_PX_SIZE - 2, TILE_PX_SIZE - 2, 2, 2);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.fillRect(0, 0, 2 * scale, 2 * scale);
+  ctx.fillRect(out.width - 2 * scale, 0, 2 * scale, 2 * scale);
+  ctx.fillRect(0, out.height - 2 * scale, 2 * scale, 2 * scale);
+  ctx.fillRect(out.width - 2 * scale, out.height - 2 * scale, 2 * scale, 2 * scale);
 
   tileCache.set(key, out);
   return out;
 }
 
-/**
- * Stage 1 + Stage 2: Procedural Scene Painter (192x192) -> Material-Aware 48x24 ASCII Quantizer.
- */
-export function generateAsciiGrid(tileDef, rot, abbotEnabled = true) {
-  const { ctx } = getSceneBuffer();
+export function generateAsciiGrid(tileDef, rot, abbotEnabled = true, m = getQualityMetrics(isUltraQuality())) {
+  const { ctx } = getSceneBuffer(m.supW, m.supH);
   const seed = tileSeed(tileDef.id);
-  const S = SUPERSAMPLE_W; // 192
+  const S = m.supW;
+  const u = m.u;
 
-  const matBuf = Array.from({ length: ROWS }, () => new Uint8Array(COLS));
+  const matBuf = Array.from({ length: m.rows }, () => new Uint8Array(m.cols));
 
   // 1. Base Field background
   const fieldGrad = ctx.createLinearGradient(0, 0, S, S);
@@ -173,27 +159,26 @@ export function generateAsciiGrid(tileDef, rot, abbotEnabled = true) {
   ctx.fillStyle = fieldGrad;
   ctx.fillRect(0, 0, S, S);
 
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < (m.ultra ? 32 : 22); i++) {
     const px = hash2D(i, 1, seed) * S;
     const py = hash2D(i, 2, seed) * S;
-    const rad = 10 + hash2D(i, 3, seed) * 18;
+    const rad = (10 + hash2D(i, 3, seed) * 18) * u;
     ctx.fillStyle = i % 3 === 0 ? 'rgba(63, 163, 77, 0.28)' : 'rgba(13, 43, 24, 0.45)';
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Abbey tile base: grand royal-gold & ivory cloister courtyard
   if (tileDef.isAbbey) {
     ctx.fillStyle = '#292218';
-    ctx.fillRect(6, 6, S - 12, S - 12);
+    ctx.fillRect(6 * u, 6 * u, S - 12 * u, S - 12 * u);
     ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(12, 12, S - 24, S - 24);
+    ctx.lineWidth = 8 * u;
+    ctx.strokeRect(12 * u, 12 * u, S - 24 * u, S - 24 * u);
     ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(22, 22, S - 44, S - 44);
-    markMatRect(matBuf, 2, 1, COLS - 4, ROWS - 2, MAT.ABBEY);
+    ctx.lineWidth = 3 * u;
+    ctx.strokeRect(22 * u, 22 * u, S - 44 * u, S - 44 * u);
+    markMatRect(matBuf, m, 2 * u, 1 * u, m.cols - 4 * u, m.rows - 2 * u, MAT.ABBEY);
   }
 
   const cityFeatures = tileDef.features.filter((f) => f.type === 'CITY');
@@ -202,16 +187,16 @@ export function generateAsciiGrid(tileDef, rot, abbotEnabled = true) {
   const monasteryFeatures = tileDef.features.filter((f) => f.type === 'MONASTERY');
   const gardenFeatures = abbotEnabled ? tileDef.features.filter((f) => f.type === 'GARDEN') : [];
 
-  // 2. Paint RIVER features
+  // 2. Rivers
   for (const rf of riverFeatures) {
     const wEdges = getFeatureWorldEdges(rf, rot);
-    paintPathFeature(ctx, matBuf, wEdges, S, {
+    paintPathFeature(ctx, matBuf, m, wEdges, S, {
       outerColor: '#03254c',
-      outerWidth: 42,
+      outerWidth: 42 * u,
       innerColor: '#0096c7',
-      innerWidth: 30,
+      innerWidth: 30 * u,
       highlightColor: '#90e0ef',
-      highlightWidth: 10,
+      highlightWidth: 10 * u,
       mat: MAT.RIVER,
       curbMat: MAT.RIVER,
       isStart: tileDef.isRiverStart,
@@ -219,25 +204,24 @@ export function generateAsciiGrid(tileDef, rot, abbotEnabled = true) {
     });
   }
 
-  // 3. Paint CITY features FIRST so road stubs + city gates can pull back and punch cleanly
+  // 3. Cities
   const roadStubWorldEdges = [];
   for (const rf of roadFeatures) {
     const wEdges = getFeatureWorldEdges(rf, rot);
     if (wEdges.length === 1) roadStubWorldEdges.push(wEdges[0]);
   }
-
   for (const cf of cityFeatures) {
     const wEdges = getFeatureWorldEdges(cf, rot);
-    paintCityFeature(ctx, matBuf, wEdges, S, cf, rot, seed, roadStubWorldEdges);
+    paintCityFeature(ctx, matBuf, m, wEdges, S, cf, rot, seed, roadStubWorldEdges);
   }
 
-  // 4. Paint ROAD features (4 cols / 2-3 rows core + 1-cell dark curb + silver-white cobbles)
+  // 4. Roads
   for (let ri = 0; ri < roadFeatures.length; ri++) {
     const rf = roadFeatures[ri];
     const wEdges = getFeatureWorldEdges(rf, rot);
     const isOverpassSecond = tileDef.visualHint === 'OVERPASS' && ri === 1;
     const isMonasteryRoad = tileDef.visualHint === 'MONASTERY_ROAD' && wEdges.length === 1;
-    paintRoadFeature(ctx, matBuf, wEdges, S, {
+    paintRoadFeature(ctx, matBuf, m, wEdges, S, {
       isOverpassSecond,
       isMonasteryRoad,
       isJunction: tileDef.visualHint === 'JUNCTION',
@@ -245,48 +229,44 @@ export function generateAsciiGrid(tileDef, rot, abbotEnabled = true) {
     });
   }
 
-  // 5. Paint MONASTERY / ABBEY
+  // 5. Monasteries & Gardens
   for (const mf of monasteryFeatures) {
     const [ax, ay] = rotateAnchor(mf.anchor, rot);
-    paintMonastery(ctx, matBuf, ax * S, ay * S, tileDef.isAbbey);
+    paintMonastery(ctx, matBuf, m, ax * S, ay * S, tileDef.isAbbey);
   }
-
-  // 6. Paint GARDEN (vivid floral walled courtyard, only when abbotEnabled)
   for (const gf of gardenFeatures) {
     const [ax, ay] = rotateAnchor(gf.anchor, rot);
-    paintGarden(ctx, matBuf, ax * S, ay * S, seed);
+    paintGarden(ctx, matBuf, m, ax * S, ay * S, seed);
   }
 
-  // 7. Expansion Landmarks & Icons
-  if (tileDef.hasVolcano) paintVolcano(ctx, matBuf, S * 0.5, S * 0.5);
-  if (tileDef.hasPortal) paintPortal(ctx, matBuf, S * 0.5, S * 0.5);
-  if (tileDef.hasTower) paintTowerFoundation(ctx, matBuf, S * 0.5, S * 0.5);
+  // 6. Landmarks & Icons
+  if (tileDef.hasVolcano) paintVolcano(ctx, matBuf, m, S * 0.5, S * 0.5);
+  if (tileDef.hasPortal) paintPortal(ctx, matBuf, m, S * 0.5, S * 0.5);
+  if (tileDef.hasTower) paintTowerFoundation(ctx, matBuf, m, S * 0.5, S * 0.5);
 
   for (const f of tileDef.features) {
     if (f.type === 'GARDEN' && !abbotEnabled) continue;
     const [ax, ay] = rotateAnchor(f.anchor, rot);
     const px = ax * S;
     const py = ay * S;
-    if (f.hasCathedral) paintCathedral(ctx, matBuf, px, py);
-    if (f.hasShield) paintShield(ctx, matBuf, px, py);
-    if (f.hasInn) paintInn(ctx, matBuf, Math.min(S - 24, px + 24), Math.max(24, py - 18));
-    if (f.hasPrincess) paintPrincess(ctx, matBuf, px, py);
-    if (f.tradeGood) paintTradeGood(ctx, matBuf, px, py, f.tradeGood);
-    if (f.hasArrow) paintArrow(ctx, matBuf, px, py, rot);
+    if (f.hasCathedral) paintCathedral(ctx, matBuf, m, px, py);
+    if (f.hasShield) paintShield(ctx, matBuf, m, px, py);
+    if (f.hasInn) paintInn(ctx, matBuf, m, Math.min(S - 24 * u, px + 24 * u), Math.max(24 * u, py - 18 * u));
+    if (f.hasPrincess) paintPrincess(ctx, matBuf, m, px, py);
+    if (f.tradeGood) paintTradeGood(ctx, matBuf, m, px, py, f.tradeGood);
+    if (f.hasArrow) paintArrow(ctx, matBuf, m, px, py);
   }
 
-  // Stage 2: Sample 4x8 blocks -> 48x24 colored ASCII grid
+  // Stage 2: Sample 4x8 blocks -> colored ASCII grid
   const imgData = ctx.getImageData(0, 0, S, S).data;
-  const grid = Array.from({ length: ROWS }, () => new Array(COLS));
+  const grid = Array.from({ length: m.rows }, () => new Array(m.cols));
 
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
+  for (let r = 0; r < m.rows; r++) {
+    for (let c = 0; c < m.cols; c++) {
       const mat = matBuf[r][c];
       const ramp = RAMPS[mat] || RAMPS[MAT.FIELD];
 
-      let rSum = 0;
-      let gSum = 0;
-      let bSum = 0;
+      let rSum = 0; let gSum = 0; let bSum = 0;
       const x0 = c * 4;
       const y0 = r * 8;
       for (let dy = 0; dy < 8; dy++) {
@@ -317,24 +297,33 @@ export function generateAsciiGrid(tileDef, rot, abbotEnabled = true) {
         ch = '*';
         color = '#e9c46a';
       } else if (mat === MAT.ROAD) {
-        // Crisp silver-white cobbles with subtle center dashes
-        const isCenter = c === 23 || c === 24 || r === 11 || r === 12;
+        const midC = m.cols * 0.5;
+        const midR = m.rows * 0.5;
+        const isCenter = Math.abs(c - midC) < 1.2 || Math.abs(r - midR) < 1.2;
         if (isCenter && (c + r) % 2 === 0) {
-          ch = (c === 23 || c === 24) && (r < 8 || r > 15) ? '|' : '=';
+          ch = Math.abs(c - midC) < 1.2 && (r < m.rows * 0.33 || r > m.rows * 0.66) ? '|' : '=';
           color = '#ffffff';
+        } else if (m.ultra && hash2D(c * 7, r * 11, seed) > 0.85) {
+          ch = 'o';
+          color = '#e2e8f0';
         } else {
           color = normL > 0.6 ? '#f1f5f9' : '#cbd5e1';
         }
       } else if (mat === MAT.ROAD_CURB) {
         ch = ':';
         color = '#334155';
+      } else if (m.ultra && mat === MAT.CITY_WALL && (c + r) % 3 === 0) {
+        ch = 'H';
+      } else if (m.ultra && mat === MAT.RIVER && (c + r) % 5 === 0) {
+        ch = '~';
+        color = '#bae6fd';
       }
 
       grid[r][c] = { ch, color, mat };
     }
   }
 
-  stampFeatureLegendGlyphs(grid, tileDef, rot, abbotEnabled);
+  stampFeatureLegendGlyphs(grid, m, tileDef, rot, abbotEnabled);
   return grid;
 }
 
@@ -361,11 +350,11 @@ function edgeInwardPoint(edgeIdx, S, dist) {
   return [dist, S * 0.5];
 }
 
-function markMatCircle(matBuf, cx, cy, radCells, mat) {
+function markMatCircle(matBuf, m, cx, cy, radCells, mat) {
   const r0 = Math.max(0, Math.floor(cy - radCells));
-  const r1 = Math.min(ROWS - 1, Math.ceil(cy + radCells));
+  const r1 = Math.min(m.rows - 1, Math.ceil(cy + radCells));
   const c0 = Math.max(0, Math.floor(cx - radCells * 2));
-  const c1 = Math.min(COLS - 1, Math.ceil(cx + radCells * 2));
+  const c1 = Math.min(m.cols - 1, Math.ceil(cx + radCells * 2));
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
       const dx = (c - cx) / 2;
@@ -377,38 +366,42 @@ function markMatCircle(matBuf, cx, cy, radCells, mat) {
   }
 }
 
-function markMatRect(matBuf, c0, r0, w, h, mat) {
-  for (let r = Math.max(0, r0); r < Math.min(ROWS, r0 + h); r++) {
-    for (let c = Math.max(0, c0); c < Math.min(COLS, c0 + w); c++) {
+function markMatRect(matBuf, m, c0, r0, w, h, mat) {
+  const cStart = Math.max(0, Math.round(c0));
+  const rStart = Math.max(0, Math.round(r0));
+  const cEnd = Math.min(m.cols, Math.round(c0 + w));
+  const rEnd = Math.min(m.rows, Math.round(r0 + h));
+  for (let r = rStart; r < rEnd; r++) {
+    for (let c = cStart; c < cEnd; c++) {
       matBuf[r][c] = mat;
     }
   }
 }
 
-function markMatLine(matBuf, x0, y0, x1, y1, S, widthPx, mat) {
+function markMatLine(matBuf, m, x0, y0, x1, y1, S, widthPx, mat) {
   const steps = 36;
-  const radCells = Math.max(0.8, (widthPx / S) * ROWS * 0.52);
+  const radCells = Math.max(0.8, (widthPx / S) * m.rows * 0.52);
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const x = x0 + (x1 - x0) * t;
     const y = y0 + (y1 - y0) * t;
-    markMatCircle(matBuf, (x / S) * COLS, (y / S) * ROWS, radCells, mat);
+    markMatCircle(matBuf, m, (x / S) * m.cols, (y / S) * m.rows, radCells, mat);
   }
 }
 
-function markMatQuad(matBuf, x0, y0, cx, cy, x1, y1, S, widthPx, mat) {
+function markMatQuad(matBuf, m, x0, y0, cx, cy, x1, y1, S, widthPx, mat) {
   const steps = 36;
-  const radCells = Math.max(0.8, (widthPx / S) * ROWS * 0.52);
+  const radCells = Math.max(0.8, (widthPx / S) * m.rows * 0.52);
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const u = 1 - t;
     const x = u * u * x0 + 2 * u * t * cx + t * t * x1;
     const y = u * u * y0 + 2 * u * t * cy + t * t * y1;
-    markMatCircle(matBuf, (x / S) * COLS, (y / S) * ROWS, radCells, mat);
+    markMatCircle(matBuf, m, (x / S) * m.cols, (y / S) * m.rows, radCells, mat);
   }
 }
 
-function paintPathFeature(ctx, matBuf, wEdges, S, opts) {
+function paintPathFeature(ctx, matBuf, m, wEdges, S, opts) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -422,7 +415,7 @@ function paintPathFeature(ctx, matBuf, wEdges, S, opts) {
       ctx.moveTo(p0x, p0y);
       ctx.quadraticCurveTo(S * 0.5, S * 0.5, p1x, p1y);
       ctx.stroke();
-      if (markMat !== null) markMatQuad(matBuf, p0x, p0y, S * 0.5, S * 0.5, p1x, p1y, S, width, markMat);
+      if (markMat !== null) markMatQuad(matBuf, m, p0x, p0y, S * 0.5, S * 0.5, p1x, p1y, S, width, markMat);
     } else if (wEdges.length === 1) {
       const [p0x, p0y] = edgeMidpoint(wEdges[0], S);
       const [tx, ty] = edgeInwardPoint(wEdges[0], S, S * 0.36);
@@ -430,7 +423,7 @@ function paintPathFeature(ctx, matBuf, wEdges, S, opts) {
       ctx.moveTo(p0x, p0y);
       ctx.lineTo(tx, ty);
       ctx.stroke();
-      if (markMat !== null) markMatLine(matBuf, p0x, p0y, tx, ty, S, width, markMat);
+      if (markMat !== null) markMatLine(matBuf, m, p0x, p0y, tx, ty, S, width, markMat);
     }
   };
 
@@ -441,123 +434,113 @@ function paintPathFeature(ctx, matBuf, wEdges, S, opts) {
   if (opts.isStart || opts.isEnd) {
     ctx.fillStyle = '#0077b6';
     ctx.beginPath();
-    ctx.arc(S * 0.5, S * 0.5, opts.isEnd ? 36 : 22, 0, Math.PI * 2);
+    ctx.arc(S * 0.5, S * 0.5, (opts.isEnd ? 36 : 22) * m.u, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#90e0ef';
     ctx.beginPath();
-    ctx.arc(S * 0.46, S * 0.46, opts.isEnd ? 20 : 12, 0, Math.PI * 2);
+    ctx.arc(S * 0.46, S * 0.46, (opts.isEnd ? 20 : 12) * m.u, 0, Math.PI * 2);
     ctx.fill();
-    markMatCircle(matBuf, COLS * 0.5, ROWS * 0.5, opts.isEnd ? 4.5 : 2.8, MAT.RIVER);
+    markMatCircle(matBuf, m, m.cols * 0.5, m.rows * 0.5, (opts.isEnd ? 4.5 : 2.8) * m.u, MAT.RIVER);
   }
 }
 
-/**
- * Paint road with exact 4-col / 2-3 row minimum core width, 1-cell dark curb,
- * bright silver-white cobbles, and >=6 rows / >=12 cols city-gate stubs (REQ-UPD-RES-004/005).
- */
-function paintRoadFeature(ctx, matBuf, wEdges, S, opts) {
+function paintRoadFeature(ctx, matBuf, m, wEdges, S, opts) {
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
+  const u = m.u;
 
   if (wEdges.length === 2) {
     const [p0x, p0y] = edgeMidpoint(wEdges[0], S);
     const [p1x, p1y] = edgeMidpoint(wEdges[1], S);
-    // Dark curb
     ctx.strokeStyle = '#111827';
-    ctx.lineWidth = opts.isOverpassSecond ? 24 : 26;
+    ctx.lineWidth = (opts.isOverpassSecond ? 24 : 26) * u;
     ctx.beginPath();
     ctx.moveTo(p0x, p0y);
     ctx.quadraticCurveTo(S * 0.5, S * 0.5, p1x, p1y);
     ctx.stroke();
-    markMatQuad(matBuf, p0x, p0y, S * 0.5, S * 0.5, p1x, p1y, S, 24, MAT.ROAD_CURB);
+    markMatQuad(matBuf, m, p0x, p0y, S * 0.5, S * 0.5, p1x, p1y, S, 24 * u, MAT.ROAD_CURB);
 
-    // Bright cobble core
     ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 16;
+    ctx.lineWidth = 16 * u;
     ctx.beginPath();
     ctx.moveTo(p0x, p0y);
     ctx.quadraticCurveTo(S * 0.5, S * 0.5, p1x, p1y);
     ctx.stroke();
-    markMatQuad(matBuf, p0x, p0y, S * 0.5, S * 0.5, p1x, p1y, S, 16, MAT.ROAD);
+    markMatQuad(matBuf, m, p0x, p0y, S * 0.5, S * 0.5, p1x, p1y, S, 16 * u, MAT.ROAD);
   } else if (wEdges.length === 1) {
     const e = wEdges[0];
-    // Stub length: at least 6 rows (48px+) or 12 cols (48px+), reaching into city gate or monastery
     const stubDist = opts.isMonasteryRoad ? S * 0.44 : opts.hasCity ? S * 0.34 : S * 0.42;
     const [p0x, p0y] = edgeMidpoint(e, S);
     const [tx, ty] = edgeInwardPoint(e, S, stubDist);
 
-    // Dark curb
     ctx.strokeStyle = '#111827';
-    ctx.lineWidth = 26;
+    ctx.lineWidth = 26 * u;
     ctx.beginPath();
     ctx.moveTo(p0x, p0y);
     ctx.lineTo(tx, ty);
     ctx.stroke();
 
-    // Bright cobbles
     ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 16;
+    ctx.lineWidth = 16 * u;
     ctx.beginPath();
     ctx.moveTo(p0x, p0y);
     ctx.lineTo(tx, ty);
     ctx.stroke();
 
-    // Stamp exact orthogonal road cells so 4-col / 2-3-row minimum is guaranteed
     if (e === 0) {
-      const endR = Math.max(6, Math.round((stubDist / S) * ROWS));
-      markMatRect(matBuf, 21, 0, 6, endR + 1, MAT.ROAD_CURB);
-      markMatRect(matBuf, 22, 0, 4, endR, MAT.ROAD);
-      if (opts.hasCity) paintCityGate(ctx, matBuf, 24, endR, true);
+      const endR = Math.max(6 * u, Math.round((stubDist / S) * m.rows));
+      markMatRect(matBuf, m, 21 * u, 0, 6 * u, endR + 1 * u, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, 22 * u, 0, 4 * u, endR, MAT.ROAD);
+      if (opts.hasCity) paintCityGate(ctx, matBuf, m, 24 * u, endR, true);
     } else if (e === 2) {
-      const startR = Math.min(ROWS - 6, ROWS - Math.round((stubDist / S) * ROWS));
-      markMatRect(matBuf, 21, startR - 1, 6, ROWS - startR + 1, MAT.ROAD_CURB);
-      markMatRect(matBuf, 22, startR, 4, ROWS - startR, MAT.ROAD);
-      if (opts.hasCity) paintCityGate(ctx, matBuf, 24, startR - 1, true);
+      const startR = Math.min(m.rows - 6 * u, m.rows - Math.round((stubDist / S) * m.rows));
+      markMatRect(matBuf, m, 21 * u, startR - 1 * u, 6 * u, m.rows - startR + 1 * u, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, 22 * u, startR, 4 * u, m.rows - startR, MAT.ROAD);
+      if (opts.hasCity) paintCityGate(ctx, matBuf, m, 24 * u, startR - 1 * u, true);
     } else if (e === 1) {
-      const startC = Math.min(COLS - 12, COLS - Math.round((stubDist / S) * COLS));
-      markMatRect(matBuf, startC - 1, 10, COLS - startC + 1, 4, MAT.ROAD_CURB);
-      markMatRect(matBuf, startC, 11, COLS - startC, 2, MAT.ROAD);
-      if (opts.hasCity) paintCityGate(ctx, matBuf, startC - 1, 12, false);
+      const startC = Math.min(m.cols - 12 * u, m.cols - Math.round((stubDist / S) * m.cols));
+      markMatRect(matBuf, m, startC - 1 * u, 10 * u, m.cols - startC + 1 * u, 4 * u, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, startC, 11 * u, m.cols - startC, 2 * u, MAT.ROAD);
+      if (opts.hasCity) paintCityGate(ctx, matBuf, m, startC - 1 * u, 12 * u, false);
     } else {
-      const endC = Math.max(12, Math.round((stubDist / S) * COLS));
-      markMatRect(matBuf, 0, 10, endC + 1, 4, MAT.ROAD_CURB);
-      markMatRect(matBuf, 0, 11, endC, 2, MAT.ROAD);
-      if (opts.hasCity) paintCityGate(ctx, matBuf, endC, 12, false);
+      const endC = Math.max(12 * u, Math.round((stubDist / S) * m.cols));
+      markMatRect(matBuf, m, 0, 10 * u, endC + 1 * u, 4 * u, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, 0, 11 * u, endC, 2 * u, MAT.ROAD);
+      if (opts.hasCity) paintCityGate(ctx, matBuf, m, endC, 12 * u, false);
     }
   }
 
-  // Enforce crisp minimum 4-col / 2-row on straight orthogonal roads
   if (wEdges.length === 2 && (wEdges[1] - wEdges[0] + 4) % 4 === 2) {
     if (wEdges[0] === 0 || wEdges[0] === 2) {
-      markMatRect(matBuf, 21, 0, 1, ROWS, MAT.ROAD_CURB);
-      markMatRect(matBuf, 26, 0, 1, ROWS, MAT.ROAD_CURB);
-      markMatRect(matBuf, 22, 0, 4, ROWS, MAT.ROAD);
+      markMatRect(matBuf, m, 21 * u, 0, 1 * u, m.rows, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, 26 * u, 0, 1 * u, m.rows, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, 22 * u, 0, 4 * u, m.rows, MAT.ROAD);
     } else {
-      markMatRect(matBuf, 0, 10, COLS, 1, MAT.ROAD_CURB);
-      markMatRect(matBuf, 0, 13, COLS, 1, MAT.ROAD_CURB);
-      markMatRect(matBuf, 0, 11, COLS, 2, MAT.ROAD);
+      markMatRect(matBuf, m, 0, 10 * u, m.cols, 1 * u, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, 0, 13 * u, m.cols, 1 * u, MAT.ROAD_CURB);
+      markMatRect(matBuf, m, 0, 11 * u, m.cols, 2 * u, MAT.ROAD);
     }
   }
 }
 
-function paintCityGate(ctx, matBuf, col, row, horizontal) {
+function paintCityGate(ctx, matBuf, m, col, row, horizontal) {
   ctx.fillStyle = '#e2e8f0';
+  const u = m.u;
   if (horizontal) {
-    markMatRect(matBuf, col - 4, row - 1, 8, 2, MAT.CITY_GATE);
-    ctx.fillRect((col - 4) * 4, (row - 1) * 8, 32, 16);
+    markMatRect(matBuf, m, col - 4 * u, row - 1 * u, 8 * u, 2 * u, MAT.CITY_GATE);
+    ctx.fillRect((col - 4 * u) * 4, (row - 1 * u) * 8, 32 * u, 16 * u);
   } else {
-    markMatRect(matBuf, col - 1, row - 2, 2, 4, MAT.CITY_GATE);
-    ctx.fillRect((col - 1) * 4, (row - 2) * 8, 8, 32);
+    markMatRect(matBuf, m, col - 1 * u, row - 2 * u, 2 * u, 4 * u, MAT.CITY_GATE);
+    ctx.fillRect((col - 1 * u) * 4, (row - 2 * u) * 8, 8 * u, 32 * u);
   }
 }
 
-function paintCityFeature(ctx, matBuf, wEdges, S, cf, rot, seed, roadStubEdges = []) {
+function paintCityFeature(ctx, matBuf, m, wEdges, S, cf, rot, seed, roadStubEdges = []) {
+  const u = m.u;
   ctx.save();
   ctx.beginPath();
 
-  if (wEdges.length === 4) {
-    ctx.rect(0, 0, S, S);
-  } else if (wEdges.length === 3) {
+  if (wEdges.length === 4 || wEdges.length === 3) {
     ctx.rect(0, 0, S, S);
   } else if (wEdges.length === 2) {
     const diff = (wEdges[1] - wEdges[0] + 4) % 4;
@@ -611,32 +594,36 @@ function paintCityFeature(ctx, matBuf, wEdges, S, cf, rot, seed, roadStubEdges =
   ctx.fill();
 
   ctx.clip();
-  for (let i = 0; i < 16; i++) {
-    const rx = hash2D(i, 11, seed) * (S - 24);
-    const ry = hash2D(i, 12, seed) * (S - 24);
-    const rw = 16 + hash2D(i, 13, seed) * 20;
-    const rh = 14 + hash2D(i, 14, seed) * 16;
+  const roofCount = m.ultra ? 26 : 16;
+  for (let i = 0; i < roofCount; i++) {
+    const rx = hash2D(i, 11, seed) * (S - 24 * u);
+    const ry = hash2D(i, 12, seed) * (S - 24 * u);
+    const rw = (14 + hash2D(i, 13, seed) * 18) * u;
+    const rh = (12 + hash2D(i, 14, seed) * 14) * u;
     ctx.fillStyle = i % 3 === 0 ? '#ffe39f' : i % 2 === 0 ? '#e76f51' : '#9b2c2c';
     ctx.fillRect(rx, ry, rw, rh);
+    if (m.ultra) {
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(rx + 2 * u, ry + 2 * u, rw - 4 * u, 2 * u);
+    }
     ctx.fillStyle = '#4a1510';
-    ctx.fillRect(rx + 2, ry + rh - 3, rw - 2, 3);
+    ctx.fillRect(rx + 2 * u, ry + rh - 3 * u, rw - 2 * u, 3 * u);
   }
   ctx.restore();
 
   if (wEdges.length < 4) {
     ctx.strokeStyle = '#d8e2dc';
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 8 * u;
     ctx.stroke();
   }
 
-  // Pull back 3-edge city wall on openEdge (even deeper if a road stub exits there!)
   if (wEdges.length === 3) {
     const openEdge = [0, 1, 2, 3].find((e) => !wEdges.includes(e));
     const hasStub = roadStubEdges.includes(openEdge);
     const depth = hasStub ? 0.66 : 0.44;
     ctx.fillStyle = '#1b4d28';
     ctx.strokeStyle = '#d8e2dc';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 7 * u;
     ctx.beginPath();
     if (openEdge === 0) {
       ctx.moveTo(0, 0); ctx.lineTo(S, 0); ctx.quadraticCurveTo(S * 0.5, S * depth, 0, 0);
@@ -652,12 +639,11 @@ function paintCityFeature(ctx, matBuf, wEdges, S, cf, rot, seed, roadStubEdges =
     ctx.stroke();
   }
 
-  // Also pull back bridge-city walls (2 opposite edges) when road stubs exit on the other two edges
   const pullBackDepth = roadStubEdges.length > 0 ? 0.34 : 0.22;
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      const nx = (c + 0.5) / COLS;
-      const ny = (r + 0.5) / ROWS;
+  for (let r = 0; r < m.rows; r++) {
+    for (let c = 0; c < m.cols; c++) {
+      const nx = (c + 0.5) / m.cols;
+      const ny = (r + 0.5) / m.rows;
       if (isPointInCity(nx, ny, wEdges, pullBackDepth, roadStubEdges)) {
         const isEdgeWall = isPointNearCityWall(nx, ny, wEdges, pullBackDepth, roadStubEdges);
         matBuf[r][c] = isEdgeWall ? MAT.CITY_WALL : MAT.CITY_ROOF;
@@ -713,230 +699,215 @@ function isPointNearCityWall(nx, ny, wEdges, pullBackDepth, roadStubEdges) {
   );
 }
 
-function paintMonastery(ctx, matBuf, px, py, isAbbey) {
+function paintMonastery(ctx, matBuf, m, px, py, isAbbey) {
+  const u = m.u;
   if (isAbbey) {
-    // Ornate grand domed cloister (REQ-UPD-RES-006)
     ctx.fillStyle = '#fbbf24';
     ctx.beginPath();
-    ctx.arc(px, py - 8, 36, 0, Math.PI * 2);
+    ctx.arc(px, py - 8 * u, 36 * u, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fef3c7';
-    ctx.fillRect(px - 32, py - 6, 64, 34);
+    ctx.fillRect(px - 32 * u, py - 6 * u, 64 * u, 34 * u);
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(px - 22, py + 4, 44, 24);
+    ctx.fillRect(px - 22 * u, py + 4 * u, 44 * u, 24 * u);
     ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(px - 4, py - 38, 8, 24);
-    ctx.fillRect(px - 10, py - 30, 20, 6);
-    markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 4.5, MAT.ABBEY);
+    ctx.fillRect(px - 4 * u, py - 38 * u, 8 * u, 24 * u);
+    ctx.fillRect(px - 10 * u, py - 30 * u, 20 * u, 6 * u);
+    markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 4.5 * u, MAT.ABBEY);
     return;
   }
 
-  // Prominent golden-roofed chapel (~14x7 ASCII cells)
   ctx.fillStyle = '#7f4f24';
-  ctx.fillRect(px - 28, py - 16, 56, 38);
+  ctx.fillRect(px - 28 * u, py - 16 * u, 56 * u, 38 * u);
   ctx.fillStyle = '#facc15';
   ctx.beginPath();
-  ctx.moveTo(px, py - 34);
-  ctx.lineTo(px + 30, py - 8);
-  ctx.lineTo(px - 30, py - 8);
+  ctx.moveTo(px, py - 34 * u);
+  ctx.lineTo(px + 30 * u, py - 8 * u);
+  ctx.lineTo(px - 30 * u, py - 8 * u);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#d4a373';
-  ctx.fillRect(px - 20, py - 8, 40, 28);
+  ctx.fillRect(px - 20 * u, py - 8 * u, 40 * u, 28 * u);
   ctx.fillStyle = '#fef08a';
-  ctx.fillRect(px - 3, py - 28, 6, 18);
-  ctx.fillRect(px - 9, py - 22, 18, 4);
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 3.6, MAT.MONASTERY);
+  ctx.fillRect(px - 3 * u, py - 28 * u, 6 * u, 18 * u);
+  ctx.fillRect(px - 9 * u, py - 22 * u, 18 * u, 4 * u);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 3.6 * u, MAT.MONASTERY);
 }
 
-/**
- * Vivid floral walled Garden (~12x6 ASCII cells) (REQ-UPD-RES-006).
- */
-function paintGarden(ctx, matBuf, px, py, seed) {
-  // Emerald hedge frame
+function paintGarden(ctx, matBuf, m, px, py, seed) {
+  const u = m.u;
   ctx.fillStyle = '#15803d';
-  ctx.fillRect(px - 26, py - 20, 52, 40);
+  ctx.fillRect(px - 26 * u, py - 20 * u, 52 * u, 40 * u);
   ctx.strokeStyle = '#4ade80';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(px - 24, py - 18, 48, 36);
+  ctx.lineWidth = 4 * u;
+  ctx.strokeRect(px - 24 * u, py - 18 * u, 48 * u, 36 * u);
 
-  // Floral blossom spots
   const colors = ['#f472b6', '#fb7185', '#fde047', '#f9a8d4', '#4ade80'];
   for (let i = 0; i < 10; i++) {
-    const bx = px - 18 + hash2D(i, 41, seed) * 36;
-    const by = py - 12 + hash2D(i, 42, seed) * 24;
+    const bx = px - 18 * u + hash2D(i, 41, seed) * 36 * u;
+    const by = py - 12 * u + hash2D(i, 42, seed) * 24 * u;
     ctx.fillStyle = colors[i % colors.length];
     ctx.beginPath();
-    ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
+    ctx.arc(bx, by, 4.5 * u, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  const gc = Math.round((px / SUPERSAMPLE_W) * COLS);
-  const gr = Math.round((py / SUPERSAMPLE_H) * ROWS);
-  markMatRect(matBuf, gc - 6, gr - 3, 12, 6, MAT.GARDEN);
+  const gc = Math.round((px / m.supW) * m.cols);
+  const gr = Math.round((py / m.supH) * m.rows);
+  markMatRect(matBuf, m, gc - 6 * u, gr - 3 * u, 12 * u, 6 * u, MAT.GARDEN);
 }
 
-function paintCathedral(ctx, matBuf, px, py) {
+function paintCathedral(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.fillStyle = '#a21caf';
-  ctx.fillRect(px - 26, py - 18, 52, 36);
+  ctx.fillRect(px - 26 * u, py - 18 * u, 52 * u, 36 * u);
   ctx.fillStyle = '#e879f9';
   ctx.beginPath();
-  ctx.moveTo(px - 16, py - 36); ctx.lineTo(px - 3, py - 12); ctx.lineTo(px - 29, py - 12);
-  ctx.moveTo(px + 16, py - 36); ctx.lineTo(px + 29, py - 12); ctx.lineTo(px + 3, py - 12);
+  ctx.moveTo(px - 16 * u, py - 36 * u); ctx.lineTo(px - 3 * u, py - 12 * u); ctx.lineTo(px - 29 * u, py - 12 * u);
+  ctx.moveTo(px + 16 * u, py - 36 * u); ctx.lineTo(px + 29 * u, py - 12 * u); ctx.lineTo(px + 3 * u, py - 12 * u);
   ctx.fill();
   ctx.fillStyle = '#fae8ff';
   ctx.beginPath();
-  ctx.arc(px, py + 3, 9, 0, Math.PI * 2);
+  ctx.arc(px, py + 3 * u, 9 * u, 0, Math.PI * 2);
   ctx.fill();
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 3.2, MAT.CATHEDRAL);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 3.2 * u, MAT.CATHEDRAL);
 }
 
-function paintShield(ctx, matBuf, px, py) {
+function paintShield(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.fillStyle = '#1d4ed8';
   ctx.beginPath();
-  ctx.arc(px, py, 15, 0, Math.PI * 2);
+  ctx.arc(px, py, 15 * u, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#93c5fd';
-  ctx.fillRect(px - 3, py - 10, 6, 20);
-  ctx.fillRect(px - 10, py - 3, 20, 6);
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 1.8, MAT.SHIELD);
+  ctx.fillRect(px - 3 * u, py - 10 * u, 6 * u, 20 * u);
+  ctx.fillRect(px - 10 * u, py - 3 * u, 20 * u, 6 * u);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 1.8 * u, MAT.SHIELD);
 }
 
-function paintInn(ctx, matBuf, px, py) {
+function paintInn(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.fillStyle = '#0077b6';
   ctx.beginPath();
-  ctx.arc(px + 8, py + 10, 12, 0, Math.PI * 2);
+  ctx.arc(px + 8 * u, py + 10 * u, 12 * u, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ea580c';
-  ctx.fillRect(px - 12, py - 10, 20, 18);
+  ctx.fillRect(px - 12 * u, py - 10 * u, 20 * u, 18 * u);
   ctx.fillStyle = '#ffedd5';
-  ctx.fillRect(px - 6, py - 5, 8, 8);
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 2.2, MAT.INN);
+  ctx.fillRect(px - 6 * u, py - 5 * u, 8 * u, 8 * u);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 2.2 * u, MAT.INN);
 }
 
-function paintVolcano(ctx, matBuf, px, py) {
+function paintVolcano(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.fillStyle = '#450a0a';
   ctx.beginPath();
-  ctx.moveTo(px, py - 34);
-  ctx.lineTo(px + 36, py + 26);
-  ctx.lineTo(px - 36, py + 26);
+  ctx.moveTo(px, py - 34 * u);
+  ctx.lineTo(px + 36 * u, py + 26 * u);
+  ctx.lineTo(px - 36 * u, py + 26 * u);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#ef4444';
   ctx.beginPath();
-  ctx.arc(px, py - 16, 13, 0, Math.PI * 2);
+  ctx.arc(px, py - 16 * u, 13 * u, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#fde047';
   ctx.beginPath();
-  ctx.arc(px, py - 18, 7, 0, Math.PI * 2);
+  ctx.arc(px, py - 18 * u, 7 * u, 0, Math.PI * 2);
   ctx.fill();
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 3.8, MAT.VOLCANO);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 3.8 * u, MAT.VOLCANO);
 }
 
-function paintPortal(ctx, matBuf, px, py) {
+function paintPortal(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.strokeStyle = '#a78bfa';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 6 * u;
   ctx.beginPath();
-  ctx.arc(px, py, 24, 0, Math.PI * 2);
+  ctx.arc(px, py, 24 * u, 0, Math.PI * 2);
   ctx.stroke();
   ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4 * u;
   ctx.beginPath();
-  ctx.arc(px, py, 13, 0, Math.PI * 2);
+  ctx.arc(px, py, 13 * u, 0, Math.PI * 2);
   ctx.stroke();
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 3.0, MAT.PORTAL);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 3.0 * u, MAT.PORTAL);
 }
 
-function paintPrincess(ctx, matBuf, px, py) {
+function paintPrincess(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.fillStyle = '#f472b6';
   ctx.beginPath();
-  ctx.arc(px, py, 14, 0, Math.PI * 2);
+  ctx.arc(px, py, 14 * u, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#fde047';
-  ctx.fillRect(px - 8, py - 5, 16, 8);
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 1.8, MAT.PRINCESS);
+  ctx.fillRect(px - 8 * u, py - 5 * u, 16 * u, 8 * u);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 1.8 * u, MAT.PRINCESS);
 }
 
-function paintTowerFoundation(ctx, matBuf, px, py) {
+function paintTowerFoundation(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.fillStyle = '#334155';
-  ctx.fillRect(px - 22, py - 22, 44, 44);
+  ctx.fillRect(px - 22 * u, py - 22 * u, 44 * u, 44 * u);
   ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(px - 18, py - 18, 36, 36);
-  markMatRect(matBuf, Math.round((px / SUPERSAMPLE_W) * COLS) - 3, Math.round((py / SUPERSAMPLE_H) * ROWS) - 2, 6, 4, MAT.TOWER);
+  ctx.lineWidth = 5 * u;
+  ctx.strokeRect(px - 18 * u, py - 18 * u, 36 * u, 36 * u);
+  markMatRect(matBuf, m, Math.round((px / m.supW) * m.cols) - 3 * u, Math.round((py / m.supH) * m.rows) - 2 * u, 6 * u, 4 * u, MAT.TOWER);
 }
 
-function paintTradeGood(ctx, matBuf, px, py, good) {
+function paintTradeGood(ctx, matBuf, m, px, py, good) {
+  const u = m.u;
   const color = good === 'WINE' ? '#c026d3' : good === 'GRAIN' ? '#eab308' : '#14b8a6';
   const mat = good === 'WINE' ? MAT.GOOD_WINE : good === 'GRAIN' ? MAT.GOOD_GRAIN : MAT.GOOD_CLOTH;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(px, py, 15, 0, Math.PI * 2);
+  ctx.arc(px, py, 15 * u, 0, Math.PI * 2);
   ctx.fill();
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 2.0, mat);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 2.0 * u, mat);
 }
 
-function paintArrow(ctx, matBuf, px, py, rot) {
-  void rot;
+function paintArrow(ctx, matBuf, m, px, py) {
+  const u = m.u;
   ctx.fillStyle = '#3b82f6';
   ctx.beginPath();
-  ctx.arc(px, py, 12, 0, Math.PI * 2);
+  ctx.arc(px, py, 12 * u, 0, Math.PI * 2);
   ctx.fill();
-  markMatCircle(matBuf, (px / SUPERSAMPLE_W) * COLS, (py / SUPERSAMPLE_H) * ROWS, 1.8, MAT.ARROW);
+  markMatCircle(matBuf, m, (px / m.supW) * m.cols, (py / m.supH) * m.rows, 1.8 * u, MAT.ARROW);
 }
 
-function stampFeatureLegendGlyphs(grid, tileDef, rot, abbotEnabled) {
+function stampFeatureLegendGlyphs(grid, m, tileDef, rot, abbotEnabled) {
+  const u = m.u;
   for (const f of tileDef.features) {
     if (f.type === 'GARDEN' && !abbotEnabled) continue;
     const [ax, ay] = rotateAnchor(f.anchor, rot);
-    const col = Math.min(COLS - 2, Math.max(1, Math.round(ax * (COLS - 1))));
-    const row = Math.min(ROWS - 2, Math.max(1, Math.round(ay * (ROWS - 1))));
+    const col = Math.min(m.cols - 2, Math.max(1, Math.round(ax * (m.cols - 1))));
+    const row = Math.min(m.rows - 2, Math.max(1, Math.round(ay * (m.rows - 1))));
 
-    if (f.type === 'GARDEN') {
-      grid[row][col] = { ch: '@', color: '#f472b6', mat: MAT.GARDEN };
-    }
+    if (f.type === 'GARDEN') grid[row][col] = { ch: '@', color: '#f472b6', mat: MAT.GARDEN };
     if (f.tradeGood) {
       const ch = f.tradeGood === 'WINE' ? 'W' : f.tradeGood === 'GRAIN' ? 'G' : 'L';
       const color = f.tradeGood === 'WINE' ? '#f0abfc' : f.tradeGood === 'GRAIN' ? '#fde047' : '#5eead4';
       grid[row][col] = { ch, color, mat: MAT.GOOD_WINE };
     }
-    if (f.hasShield) {
-      grid[row][col] = { ch: '*', color: '#93c5fd', mat: MAT.SHIELD };
-    }
-    if (f.hasCathedral) {
-      grid[row][col] = { ch: 'C', color: '#fae8ff', mat: MAT.CATHEDRAL };
-    }
+    if (f.hasShield) grid[row][col] = { ch: '*', color: '#93c5fd', mat: MAT.SHIELD };
+    if (f.hasCathedral) grid[row][col] = { ch: 'C', color: '#fae8ff', mat: MAT.CATHEDRAL };
     if (f.hasInn) {
-      const ic = Math.min(COLS - 2, col + 4);
-      const ir = Math.max(1, row - 2);
+      const ic = Math.min(m.cols - 2, Math.round(col + 4 * u));
+      const ir = Math.max(1, Math.round(row - 2 * u));
       grid[ir][ic] = { ch: 'I', color: '#fb923c', mat: MAT.INN };
     }
-    if (f.hasPrincess) {
-      grid[row][col] = { ch: 'P', color: '#f472b6', mat: MAT.PRINCESS };
-    }
+    if (f.hasPrincess) grid[row][col] = { ch: 'P', color: '#f472b6', mat: MAT.PRINCESS };
     if (f.hasArrow) {
       const arrows = ['▲', '»', '▼', '«'];
-      const ac = Math.min(COLS - 2, col + 3);
+      const ac = Math.min(m.cols - 2, Math.round(col + 3 * u));
       grid[row][ac] = { ch: arrows[rot % 4], color: '#60a5fa', mat: MAT.ARROW };
     }
   }
-  if (tileDef.hasVolcano) {
-    grid[12][24] = { ch: 'V', color: '#fde047', mat: MAT.VOLCANO };
-  }
-  if (tileDef.hasDragon) {
-    grid[2][43] = { ch: 'D', color: '#ef4444', mat: MAT.VOLCANO };
-  }
-  if (tileDef.hasPortal) {
-    grid[12][24] = { ch: 'O', color: '#a78bfa', mat: MAT.PORTAL };
-  }
-  if (tileDef.hasTower) {
-    grid[12][24] = { ch: 'T', color: '#cbd5e1', mat: MAT.TOWER };
-  }
+  if (tileDef.hasVolcano) grid[Math.round(12 * u)][Math.round(24 * u)] = { ch: 'V', color: '#fde047', mat: MAT.VOLCANO };
+  if (tileDef.hasDragon) grid[Math.round(2 * u)][Math.round(43 * u)] = { ch: 'D', color: '#ef4444', mat: MAT.VOLCANO };
+  if (tileDef.hasPortal) grid[Math.round(12 * u)][Math.round(24 * u)] = { ch: 'O', color: '#a78bfa', mat: MAT.PORTAL };
+  if (tileDef.hasTower) grid[Math.round(12 * u)][Math.round(24 * u)] = { ch: 'T', color: '#cbd5e1', mat: MAT.TOWER };
 }
 
-/**
- * Multi-character 3x3 / 5x3 ASCII sprites with solid dark-void silhouette backing (REQ-UPD-RES-007).
- */
 export const FIGURE_SPRITES = {
   MEEPLE: [' o ', '/|\\', '/ \\'],
   ABBOT: [' /^\\ ', '/(A)\\', ' | | '],

@@ -23,7 +23,10 @@
       </header>
 
       <div class="hub-join-bar panel">
-        <div class="panel-title">JOIN ANY ROOM BY CODE</div>
+        <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>JOIN ANY ROOM BY CODE</span>
+          <button id="hub-toggle-gfx" class="btn btn-sm active" title="Toggle 1x / 2x ASCII Quality">GFX: Ultra 2×</button>
+        </div>
         <div class="join-grid">
           <input id="hub-join-code" type="text" maxlength="8" placeholder="Room Code (e.g. K7M4P)" style="text-transform:uppercase;" />
           <input id="hub-join-name" type="text" maxlength="24" value="Guest" placeholder="Your Name" />
@@ -32,18 +35,48 @@
         <div id="hub-join-error" class="error-text"></div>
       </div>
 
-      <div class="hub-cards">
+      <div id="hub-cards" class="hub-cards">
         <div id="hub-pick-carc" class="hub-card panel">
           <pre id="hub-art-carc" class="hub-emblem"></pre>
           <h3>CARCASSONNE</h3>
-          <p class="hub-meta">Tile-Laying Strategy · 2–6 Players · 7 Expansions + Abbot</p>
+          <p class="hub-meta">2–6p · Strategy / Tile-Laying · 7 Expansions + Abbot</p>
           <button class="btn btn-primary" style="width:100%;">▶ PLAY CARCASSONNE</button>
         </div>
         <div id="hub-pick-sab" class="hub-card panel">
           <pre id="hub-art-sab" class="hub-emblem"></pre>
           <h3>SABOTEUR</h3>
-          <p class="hub-meta">Hidden-Role Tunnel Deduction · 3–10 Players (2–12 w/ Saboteur 2)</p>
+          <p class="hub-meta">3–10p (2–12p w/ S2) · Hidden Role / Tunnels</p>
           <button class="btn btn-accent" style="width:100%;">▶ PLAY SABOTEUR</button>
+        </div>
+        <div class="hub-card panel hub-card-soon" data-game="loveletter">
+          <pre id="hub-art-loveletter" class="hub-emblem"></pre>
+          <h3>LOVE LETTER</h3>
+          <p class="hub-meta">2–4p Classic / 2–6p · Deduction / Cards</p>
+          <button class="btn" disabled style="width:100%;">Coming Soon</button>
+        </div>
+        <div class="hub-card panel hub-card-soon" data-game="skull">
+          <pre id="hub-art-skull" class="hub-emblem"></pre>
+          <h3>SKULL</h3>
+          <p class="hub-meta">3–6p · Pure Bluffing / Push-Your-Luck</p>
+          <button class="btn" disabled style="width:100%;">Coming Soon</button>
+        </div>
+        <div class="hub-card panel hub-card-soon" data-game="coup">
+          <pre id="hub-art-coup" class="hub-emblem"></pre>
+          <h3>COUP</h3>
+          <p class="hub-meta">2–6p · Hidden Role / Real-Time Bluffing</p>
+          <button class="btn" disabled style="width:100%;">Coming Soon</button>
+        </div>
+        <div class="hub-card panel hub-card-soon" data-game="azul">
+          <pre id="hub-art-azul" class="hub-emblem"></pre>
+          <h3>AZUL</h3>
+          <p class="hub-meta">2–4p · Mosaic Drafting / Strategy</p>
+          <button class="btn" disabled style="width:100%;">Coming Soon</button>
+        </div>
+        <div class="hub-card panel hub-card-soon" data-game="deepsea">
+          <pre id="hub-art-deepsea" class="hub-emblem"></pre>
+          <h3>DEEP SEA ADVENTURE</h3>
+          <p class="hub-meta">2–6p · Push-Your-Luck / Shared Oxygen</p>
+          <button class="btn" disabled style="width:100%;">Coming Soon</button>
         </div>
       </div>
     </div>
@@ -172,6 +205,7 @@
         <button id="btn-zoom-in" class="btn btn-sm" title="Zoom In (+)">+</button>
         <button id="btn-zoom-out" class="btn btn-sm" title="Zoom Out (-)">-</button>
         <button id="btn-recenter" class="btn btn-sm" title="Recenter (0)">⌖ (0,0)</button>
+        <button id="btn-toggle-gfx" class="btn btn-sm active" title="Toggle 1x / 2x ASCII Quality">GFX: Ultra 2×</button>
         <button id="btn-toggle-glow" class="btn btn-sm" title="Toggle CRT Glow">CRT Glow: ON</button>
         <button id="btn-toggle-anim" class="btn btn-sm active" title="Toggle Ambient Animations">Anim: ON</button>
         <button id="btn-toggle-mute" class="btn btn-sm" title="Toggle Turn Sound">Sound: ON</button>

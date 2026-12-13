@@ -1,9 +1,18 @@
+import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { SaboteurUI } from './games/saboteur/render/ui.js';
 import { MultiplayerClient } from './net/multiplayer.js';
 
 let activeGameUI = null;
 let emblemTimer = null;
+
+function updateHubGfxButton() {
+  const btn = document.getElementById('hub-toggle-gfx');
+  if (!btn) return;
+  const ultra = isUltraQuality();
+  btn.classList.toggle('active', ultra);
+  btn.textContent = ultra ? 'GFX: Ultra 2×' : 'GFX: Std 1×';
+}
 
 function showHub() {
   if (activeGameUI) {
@@ -14,6 +23,7 @@ function showHub() {
   document.getElementById('game-screen').style.display = 'none';
   document.getElementById('saboteur-root').style.display = 'none';
   document.getElementById('hub-screen').style.display = 'flex';
+  updateHubGfxButton();
   startEmblemAnimation();
 }
 
@@ -30,20 +40,53 @@ function startEmblemAnimation() {
   const render = () => {
     const spark = frame % 2 === 0 ? '*' : '+';
     const water = frame % 2 === 0 ? '~~~' : '-~-';
-    const carcEl = document.getElementById('hub-art-carc');
-    const sabEl = document.getElementById('hub-art-sab');
-    if (carcEl) {
-      carcEl.innerHTML =
-        `<span style="color:#f4a261">   /\\  _##_  /\\   </span>\n` +
+    const setEl = (id, html) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    };
+
+    setEl(
+      'hub-art-carc',
+      `<span style="color:#f4a261">   /\\  _##_  /\\   </span>\n` +
         `<span style="color:#d8e2dc">  |##||####||##|  </span>\n` +
-        `<span style="color:#4ade80">..</span><span style="color:#e2e8f0">==</span><span style="color:#38bdf8">${water}</span><span style="color:#e2e8f0">==</span><span style="color:#4ade80">.,${spark},..</span>`;
-    }
-    if (sabEl) {
-      sabEl.innerHTML =
-        `<span style="color:#64748b">  ################  </span>\n` +
+        `<span style="color:#4ade80">..</span><span style="color:#e2e8f0">==</span><span style="color:#38bdf8">${water}</span><span style="color:#e2e8f0">==</span><span style="color:#4ade80">.,${spark},..</span>`
+    );
+    setEl(
+      'hub-art-sab',
+      `<span style="color:#64748b">  ################  </span>\n` +
         `<span style="color:#f59e0b">  ==</span><span style="color:#facc15">[GOLD:${spark}]</span><span style="color:#f59e0b">====  </span>\n` +
-        `<span style="color:#94a3b8">   O---O  ⛏  ${spark}    </span>`;
-    }
+        `<span style="color:#94a3b8">   O---O  ⛏  ${spark}    </span>`
+    );
+    setEl(
+      'hub-art-loveletter',
+      `<span style="color:#f472b6">  .------------.  </span>\n` +
+        `<span style="color:#fb7185">  | \\  ♥  /  ${spark} |  </span>\n` +
+        `<span style="color:#f472b6">  '------------'  </span>`
+    );
+    setEl(
+      'hub-art-skull',
+      `<span style="color:#f8fafc">   .---.   </span><span style="color:#f472b6"> .---. </span>\n` +
+        `<span style="color:#f8fafc">  ( o_o )  </span><span style="color:#f472b6">( ✿${spark}✿ )</span>\n` +
+        `<span style="color:#94a3b8">   '---'   </span><span style="color:#4ade80"> '---' </span>`
+    );
+    setEl(
+      'hub-art-coup',
+      `<span style="color:#facc15">  [DUKE]  </span><span style="color:#ef4444">[ASSN]  </span>\n` +
+        `<span style="color:#38bdf8">   (◉)  ${spark}  (⚔)    </span>\n` +
+        `<span style="color:#fb923c">  2 COINS -> BLUFF</span>`
+    );
+    setEl(
+      'hub-art-azul',
+      `<span style="color:#38bdf8">  ◆ </span><span style="color:#facc15">■ </span><span style="color:#ef4444">▲ </span><span style="color:#4ade80">● </span><span style="color:#e879f9">◆  </span>\n` +
+        `<span style="color:#94a3b8">  [MOSAIC WALL ${spark}] </span>\n` +
+        `<span style="color:#38bdf8">  ■ ◆ ● ▲ ■       </span>`
+    );
+    setEl(
+      'hub-art-deepsea',
+      `<span style="color:#38bdf8">  ~ O2: ${frame % 2 === 0 ? '25' : '24'} ~  ${spark}  </span>\n` +
+        `<span style="color:#facc15">   &lt;(SUB)===[==]  </span>\n` +
+        `<span style="color:#2dd4bf">  ▲ ◆ ■ [TREASURE]</span>`
+    );
     frame++;
   };
   render();
@@ -89,6 +132,12 @@ async function joinCodeFromHub(code, name, reconnectToken = null) {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
+  onGfxQualityChange(() => updateHubGfxButton());
+  const hubGfx = document.getElementById('hub-toggle-gfx');
+  if (hubGfx) {
+    hubGfx.addEventListener('click', () => toggleGfxQuality());
+  }
+
   document.getElementById('hub-pick-carc').addEventListener('click', () => launchGame('carcassonne'));
   document.getElementById('hub-pick-sab').addEventListener('click', () => launchGame('saboteur'));
 
@@ -108,7 +157,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Auto-route /?room=CODE directly into matching game (REQ-HUB-002)
   const params = new URLSearchParams(window.location.search);
   const roomParam = params.get('room');
   const tempMp = new MultiplayerClient({});

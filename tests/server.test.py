@@ -198,6 +198,24 @@ class ServerMultiplayerTests(unittest.TestCase):
         self.assertIsNone(ssp["privateState"])
         self.assertNotIn("privateBySeat", ssp)
 
+    def test_all_seven_game_ids_and_lobby_switching(self):
+        all_games = ["carcassonne", "saboteur", "loveletter", "skull", "coup", "azul", "deepsea"]
+        _, _, raw = self._req("/api/rooms", method="POST", body={"name": "HubHost", "gameId": "coup"})
+        created = json.loads(raw)
+        code = created["roomCode"]
+        host_token = created["hostToken"]
+        self.assertEqual(created["gameId"], "coup")
+
+        for gid in all_games:
+            _, _, raw = self._req(
+                f"/api/rooms/{code}/lobby",
+                method="POST",
+                body={"clientToken": host_token, "gameId": gid},
+            )
+            res = json.loads(raw)
+            self.assertEqual(res["lobby"]["gameId"], gid)
+            self.assertEqual(res["lobby"]["roomCode"], code)
+
 
 if __name__ == "__main__":
     unittest.main()

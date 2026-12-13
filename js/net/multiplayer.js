@@ -262,3 +262,56 @@ export class MultiplayerClient {
     return `${base}/?room=${this.roomCode}`;
   }
 }
+
+/**
+ * Multi-actor phase validation helper (REQ-NET-005).
+ * Game modules may define `getAllowedActors(state) -> number[]`, or fall back to single active seat.
+ */
+export function isSeatAllowedToAct(state, seatIndex, getAllowedActorsFn) {
+  if (typeof getAllowedActorsFn === 'function') {
+    const allowed = getAllowedActorsFn(state);
+    return Array.isArray(allowed) && allowed.includes(seatIndex);
+  }
+  return false;
+}
+
+/**
+ * Deterministic Host Reaction Countdown Timer (REQ-NET-006):
+ * Ticks every 250ms while a reaction window is open (`reactionDeadlineMs`).
+ */
+export class HostReactionTicker {
+  constructor(onResolve) {
+    this.onResolve = onResolve;
+    this._timer = null;
+  }
+
+  start(getStateFn) {
+    this.stop();
+    this._timer = setInterval(() => {
+      const state = getStateFn();
+      if (!state || !state.reactionDeadlineMs) return;
+      if (Date.now() >= state.reactionDeadlineMs) {
+        this.onResolve(state);
+      }
+    }, 250);
+  }
+
+  stop() {
+    if (this._timer) {
+      clearInterval(this._timer);
+      this._timer = null;
+    }
+  }
+}
+
+/**
+ * Format an ASCII countdown bar `[████████░░░░] 5.2s` from a deadline timestamp.
+ */
+export function formatAsciiCountdown(deadlineMs, totalMs = 8000, width = 12) {
+  if (!deadlineMs) return '';
+  const rem = Math.max(0, deadlineMs - Date.now());
+  const ratio = Math.min(1, rem / Math.max(1, totalMs));
+  const filled = Math.round(ratio * width);
+  const bar = '█'.repeat(filled) + '░'.repeat(width - filled);
+  return `[${bar}] ${(rem / 1000).toFixed(1)}s`;
+}
