@@ -1,4 +1,5 @@
 import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
+import { GAME_CATALOG, getGameById } from './core/game-catalog.js';
 import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CoupUI } from './games/coup/render/ui.js';
@@ -93,6 +94,42 @@ function startEmblemAnimation() {
         `<span style="color:#facc15">   &lt;(SUB)===[==]  </span>\n` +
         `<span style="color:#2dd4bf">  ▲ ◆ ■ [TREASURE]</span>`
     );
+    setEl(
+      'hub-art-wavelength',
+      `<span style="color:#f472b6">  COLD ◄──[${frame % 2 === 0 ? '▲' : '△'}]──► HOT </span>\n` +
+        `<span style="color:#38bdf8">   (  ~ ${frame % 2 === 0 ? '68%' : '72%'} RADAR ~  )  </span>\n` +
+        `<span style="color:#facc15">   [4pt][3pt][2pt]   </span>`
+    );
+    setEl(
+      'hub-art-incangold',
+      `<span style="color:#facc15">  ${spark} [TEMPLE] ◆ ◆ ◆   </span>\n` +
+        `<span style="color:#ef4444">  !! TRAP: ${frame % 2 === 0 ? 'SNAKE' : 'LAVA '} !! </span>\n` +
+        `<span style="color:#4ade80">  [STAY]  or  [FLEE] </span>`
+    );
+    setEl(
+      'hub-art-hanabi',
+      `<span style="color:#ef4444"> * </span><span style="color:#facc15">✦ </span><span style="color:#38bdf8">${spark} </span><span style="color:#4ade80">✦ </span><span style="color:#e879f9">* </span><span style="color:#f8fafc">[1→5]</span>\n` +
+        `<span style="color:#38bdf8">  CLUES: 8  FUSES: 3 </span>\n` +
+        `<span style="color:#94a3b8">  [?] [?] [?] [?]    </span>`
+    );
+    setEl(
+      'hub-art-scout',
+      `<span style="color:#fb923c">  [3|9] [7|2] [7|5]  </span>\n` +
+        `<span style="color:#facc15">   ▲ FLIP HAND ONCE  </span>\n` +
+        `<span style="color:#38bdf8">  SHOW SET or SCOUT${spark} </span>`
+    );
+    setEl(
+      'hub-art-splendor',
+      `<span style="color:#4ade80"> ◆</span><span style="color:#38bdf8">◆</span><span style="color:#ef4444">◆</span><span style="color:#f8fafc">◆</span><span style="color:#a78bfa">◆ </span><span style="color:#facc15">[GOLD:${spark}]</span>\n` +
+        `<span style="color:#94a3b8">  TIER III -> 15 PTS </span>\n` +
+        `<span style="color:#f472b6">  [NOBLE VISIT +3VP] </span>`
+    );
+    setEl(
+      'hub-art-cartographers',
+      `<span style="color:#a78bfa">  [11×11 KINGDOM ${spark}] </span>\n` +
+        `<span style="color:#4ade80">  ♣♣♣ </span><span style="color:#facc15">▲▲ </span><span style="color:#38bdf8">~~~ </span><span style="color:#ef4444">⌂⌂⌂   </span>\n` +
+        `<span style="color:#94a3b8">  SPRING · DECREE A/B</span>`
+    );
     frame++;
   };
   render();
@@ -164,20 +201,150 @@ async function joinCodeFromHub(code, name, reconnectToken = null) {
   launchGame(gameId, mp, data.lobby);
 }
 
+function renderHubCatalog() {
+  const playableEl = document.getElementById('hub-cards');
+  const soonEl = document.getElementById('hub-coming-soon');
+  if (!playableEl || !soonEl) return;
+
+  playableEl.innerHTML = '';
+  soonEl.innerHTML = '';
+
+  for (const g of GAME_CATALOG) {
+    const isPlayable = g.status === 'playable';
+    const card = document.createElement('div');
+    card.className = `hub-card panel${isPlayable ? '' : ' hub-card-soon'}`;
+    card.dataset.game = g.id;
+
+    card.innerHTML = `
+      <pre id="${g.artId}" class="hub-emblem"></pre>
+      <div class="hub-card-top">
+        <h3 style="color:${g.accentColor};">${g.title}</h3>
+        <span class="hub-status-pill ${isPlayable ? 'playable' : 'soon'}">${isPlayable ? 'PLAYABLE' : 'COMING SOON'}</span>
+      </div>
+      <div class="hub-pills-row">
+        <span class="hub-pill">👥 ${g.players}</span>
+        <span class="hub-pill">⏱ ${g.duration}</span>
+        <span class="hub-pill">◆ ${g.complexity}</span>
+      </div>
+      <p class="hub-desc">${g.shortDescription}</p>
+      <div class="hub-card-actions">
+        ${isPlayable
+          ? `<button id="${g.pickId}" class="btn btn-primary hub-play-btn">▶ PLAY</button>`
+          : `<button class="btn hub-play-btn" disabled>COMING SOON</button>`}
+        <button class="btn hub-guide-btn" data-guide="${g.id}" title="How to Play ${g.title}">?</button>
+      </div>
+    `;
+
+    if (isPlayable) {
+      card.querySelector(`#${g.pickId}`).addEventListener('click', () => launchGame(g.id));
+    }
+    card.querySelector('.hub-guide-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      openGuideModal(g.id);
+    });
+
+    (isPlayable ? playableEl : soonEl).appendChild(card);
+  }
+}
+
+function closeGuideModal() {
+  const modal = document.getElementById('hub-guide-modal');
+  if (modal) {
+    modal.style.display = 'none';
+    modal.innerHTML = '';
+  }
+}
+
+function openGuideModal(gameId) {
+  const g = getGameById(gameId);
+  const modal = document.getElementById('hub-guide-modal');
+  if (!g || !modal) return;
+
+  const artEl = document.getElementById(g.artId);
+  const artHtml = artEl ? artEl.innerHTML : '';
+  const isPlayable = g.status === 'playable';
+
+  modal.innerHTML = `
+    <div class="hub-guide-dialog panel">
+      <div class="hub-guide-hdr">
+        <div>
+          <span class="hub-status-pill ${isPlayable ? 'playable' : 'soon'}" style="margin-right:8px;">${isPlayable ? 'PLAYABLE' : 'COMING SOON'}</span>
+          <strong style="color:${g.accentColor};font-size:18px;">${g.title}</strong>
+          <span style="color:var(--text-dim);font-size:12px;margin-left:8px;">${g.category}</span>
+        </div>
+        <button id="hub-guide-close" class="btn btn-sm" aria-label="Close">✕</button>
+      </div>
+
+      <pre class="hub-emblem hub-guide-emblem">${artHtml}</pre>
+
+      <div class="hub-pills-row" style="justify-content:center;margin-bottom:12px;">
+        <span class="hub-pill">👥 ${g.players}</span>
+        <span class="hub-pill">⏱ ${g.duration}</span>
+        <span class="hub-pill">◆ ${g.complexity}</span>
+        <span class="hub-pill">★ ${g.vibe}</span>
+      </div>
+
+      <div class="hub-guide-section">
+        <div class="panel-title">OVERVIEW</div>
+        <p>${g.guide.overview}</p>
+      </div>
+
+      <div class="hub-guide-section">
+        <div class="panel-title">HOW A TURN WORKS</div>
+        <ul class="hub-guide-list">
+          ${g.guide.howToPlay.map((step) => `<li>${step}</li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="hub-guide-section">
+        <div class="panel-title">QUICK TIPS</div>
+        <ul class="hub-guide-list">
+          ${g.guide.proTips.map((tip) => `<li>${tip}</li>`).join('')}
+        </ul>
+      </div>
+
+      ${g.guide.expansionsOrModes ? `
+        <div class="hub-guide-section">
+          <div class="panel-title">MODES & EXPANSIONS</div>
+          <p style="color:var(--text-dim);font-size:12px;">${g.guide.expansionsOrModes}</p>
+        </div>
+      ` : ''}
+
+      <div class="hub-guide-footer">
+        <button id="hub-guide-close-bottom" class="btn">Close</button>
+        ${isPlayable
+          ? `<button id="hub-guide-launch" class="btn btn-primary">▶ LAUNCH ${g.title}</button>`
+          : ''}
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+  modal.querySelector('#hub-guide-close').onclick = closeGuideModal;
+  modal.querySelector('#hub-guide-close-bottom').onclick = closeGuideModal;
+  modal.onclick = (e) => {
+    if (e.target === modal) closeGuideModal();
+  };
+  const launchBtn = modal.querySelector('#hub-guide-launch');
+  if (launchBtn) {
+    launchBtn.onclick = () => {
+      closeGuideModal();
+      launchGame(g.id);
+    };
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeGuideModal();
+});
+
 window.addEventListener('DOMContentLoaded', async () => {
+  renderHubCatalog();
   onGfxQualityChange(() => updateHubGfxButton());
   const hubGfx = document.getElementById('hub-toggle-gfx');
   if (hubGfx) {
     hubGfx.addEventListener('click', () => toggleGfxQuality());
   }
-
-  document.getElementById('hub-pick-carc').addEventListener('click', () => launchGame('carcassonne'));
-  document.getElementById('hub-pick-sab').addEventListener('click', () => launchGame('saboteur'));
-  document.getElementById('hub-pick-ll').addEventListener('click', () => launchGame('loveletter'));
-  document.getElementById('hub-pick-skull').addEventListener('click', () => launchGame('skull'));
-  document.getElementById('hub-pick-coup').addEventListener('click', () => launchGame('coup'));
-  document.getElementById('hub-pick-azul').addEventListener('click', () => launchGame('azul'));
-  document.getElementById('hub-pick-dsa').addEventListener('click', () => launchGame('deepsea'));
 
   document.getElementById('hub-join-btn').addEventListener('click', async () => {
     const code = document.getElementById('hub-join-code').value.trim().toUpperCase();
