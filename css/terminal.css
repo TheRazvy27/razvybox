@@ -1575,3 +1575,38 @@ code {
   min-height: 44px;
   font-weight: bold;
 }
+
+/* =========================================================
+   PARTY PACK 5: SPLENDOR & CARTOGRAPHERS
+   ========================================================= */
+.spl-tiers-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spl-tier-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.spl-deck-btn {
+  min-width: 76px;
+  min-height: 76px;
+}
+
+.crt-map-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  background: #04060a;
+}
+
+.crt-map-canvas {
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}

@@ -2,6 +2,7 @@ import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/asc
 import { GAME_CATALOG, getGameById } from './core/game-catalog.js';
 import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
+import { CartographersUI } from './games/cartographers/render/ui.js';
 import { CoupUI } from './games/coup/render/ui.js';
 import { DeepSeaUI } from './games/deepsea/render/ui.js';
 import { HanabiUI } from './games/hanabi/render/ui.js';
@@ -10,6 +11,7 @@ import { LoveLetterUI } from './games/loveletter/render/ui.js';
 import { SaboteurUI } from './games/saboteur/render/ui.js';
 import { ScoutUI } from './games/scout/render/ui.js';
 import { SkullUI } from './games/skull/render/ui.js';
+import { SplendorUI } from './games/splendor/render/ui.js';
 import { WavelengthUI } from './games/wavelength/render/ui.js';
 import { MultiplayerClient } from './net/multiplayer.js';
 
@@ -168,7 +170,9 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
     gameId === 'wavelength' ||
     gameId === 'incangold' ||
     gameId === 'hanabi' ||
-    gameId === 'scout'
+    gameId === 'scout' ||
+    gameId === 'splendor' ||
+    gameId === 'cartographers'
   ) {
     document.getElementById('setup-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'none';
@@ -185,6 +189,8 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
       incangold: IncanGoldUI,
       hanabi: HanabiUI,
       scout: ScoutUI,
+      splendor: SplendorUI,
+      cartographers: CartographersUI,
     };
     const UIClass = UIMap[gameId];
     activeGameUI = new UIClass(partyRoot, {

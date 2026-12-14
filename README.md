@@ -2,7 +2,7 @@
 
 A cross-platform, zero-dependency browser partybox of tabletop classics rendered as dense, multi-shaded **colored ASCII art** on an HTML5 HiDPI `<canvas>` — playable on **Windows, macOS, Linux, iOS, and Android** (solo vs. AI bots, local hotseat, LAN Wi-Fi, or remote over the Internet).
 
-Currently includes **7 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas**:
+Currently includes **13 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas**:
 
 ---
 
@@ -36,6 +36,24 @@ Currently includes **7 complete tabletop classics**, all powered by a pre-baked 
 ### 7. Deep Sea Adventure (`2–6` Players)
 - **96-Col (`2×`) / 48-Col (`1×`) Bioluminescent ASCII Ocean Trench:** Surface Submarine, neon Oxygen Pressure Gauge (`25 O₂`), S-curve trench depth zones, rising air bubbles, and tethered divers.
 - **3-Round Push-Your-Luck:** Shared O₂ drain, `0`-O₂ finish-turn rule, diver leapfrogging, face-down unbanked chips, 3-chip drowned bundles, and blank-chip path compression.
+
+### 8. Wavelength (`2–12` Players)
+- **80×36 (`2×`) / 40×18 (`1×`) Neon ASCII Radar Dial:** Touch-draggable oscilloscope needle, `105` spectrums, Team (`10`-pt) & Co-op (`7`-round) modes, Psychic target secrecy, Opponent Left/Right `+1` bonus, and Catch-Up rule.
+
+### 9. Incan Gold (`3–8` Players)
+- **28×16 (`2×`) / 14×8 (`1×`) Mayan Temple Chambers:** `5` expeditions, `30`-card temple deck + `5` Artifacts, simultaneous hidden Keep Going / Retreat decisions, remainder gem splitting, solo-retreat Artifact claims, and permanent 2nd-hazard removal.
+
+### 10. Hanabi (`2–5` Players)
+- **28×20 (`2×`) / 14×10 (`1×`) Neon Firework Cards:** Pure co-op reverse-information puzzle (`50`-card Classic / `60`-card Rainbow), strict self-hand masking, positive/negative clue tracking, `8` Clue / `3` Fuse tokens, and live Discard Pile Matrix.
+
+### 11. Scout (`2–5` Players)
+- **20×26 (`2×`) / 10×13 (`1×`) Circus-Neon Dual Cards:** `45`-card dual-sided deck, start-of-round `180°` hand flip, no-reorder hand, `Set > Run > Value` hierarchy, Scout insertion slots, `Scout & Show` tokens, and unbeaten Show scoring.
+
+### 12. Splendor (`2–4` Players)
+- **28×20 (`2×`) / 14×10 (`1×`) Faceted Gem Cards:** Full `90`-card Tier 1–3 decks, `10` Nobles, `2/3/4p` gem bank scaling, permanent discounts + Gold Wilds, `10`-token limit, and live `[BUY]` affordability highlights.
+
+### 13. Cartographers (`1–10` Players)
+- **11×11 Colored ASCII Kingdom Maps:** Simultaneous flip-and-write across `4` seasons, `12` Scoring Decrees, Mountain coins, Ruins constraint, neighbor Ambush monsters, and interactive rotate/flip ghost previews.
 
 ---
 
