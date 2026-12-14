@@ -4,6 +4,7 @@ import { getLang, onLangChange, t, toggleLang } from './core/i18n.js';
 import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CartographersUI } from './games/cartographers/render/ui.js';
+import { ShadowChancellorUI } from './games/shadowchancellor/render/ui.js';
 import { CoupUI } from './games/coup/render/ui.js';
 import { DeepSeaUI } from './games/deepsea/render/ui.js';
 import { HanabiUI } from './games/hanabi/render/ui.js';
@@ -138,6 +139,12 @@ function startEmblemAnimation() {
         `<span style="color:#4ade80">  ♣♣  </span><span style="color:#fb923c">H=H </span><span style="color:#facc15">w"w  </span><span style="color:#a78bfa">${spark} MAP </span>\n` +
         `<span style="color:#94a3b8">  SPRING · DECREE A/B</span>`
     );
+    setEl(
+      'hub-art-shadowchancellor',
+      `<span style="color:#38bdf8">  [REFORM 0/5]  </span><span style="color:#facc15">${spark}</span>\n` +
+        `<span style="color:#ef4444">  [AUTOCRAT 0/6] </span>\n` +
+        `<span style="color:#f8fafc">  [JA]  or  [NEIN]</span>`
+    );
     frame++;
   };
   render();
@@ -174,7 +181,8 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
     gameId === 'hanabi' ||
     gameId === 'scout' ||
     gameId === 'splendor' ||
-    gameId === 'cartographers'
+    gameId === 'cartographers' ||
+    gameId === 'shadowchancellor'
   ) {
     document.getElementById('setup-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'none';
@@ -193,6 +201,7 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
       scout: ScoutUI,
       splendor: SplendorUI,
       cartographers: CartographersUI,
+      shadowchancellor: ShadowChancellorUI,
     };
     const UIClass = UIMap[gameId];
     activeGameUI = new UIClass(partyRoot, {

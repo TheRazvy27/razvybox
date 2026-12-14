@@ -213,6 +213,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
         "scout",
         "splendor",
         "cartographers",
+        "shadowchancellor",
     )
 
     def handle_create_room(self, body):

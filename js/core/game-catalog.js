@@ -411,6 +411,36 @@ export const GAME_CATALOG = [
       expansionsOrModes: 'Planned: Solo High-Score & Simultaneous 2–10p Multiplayer.',
     },
   },
+  {
+    id: 'shadowchancellor',
+    pickId: 'hub-pick-shadowchancellor',
+    artId: 'hub-art-shadowchancellor',
+    title: 'SHADOW CHANCELLOR',
+    status: 'playable',
+    category: 'Social Deduction',
+    players: '5–10p',
+    duration: '25–45m',
+    complexity: 'Medium',
+    vibe: 'Secret Parliament',
+    accentColor: '#facc15',
+    shortDescription:
+      'Secret Reformists and Autocrats clash in a tense 5–10 player Parliament. Nominate Chancellors, cast hidden JA/NEIN ballots, enact Reform or Authoritarian laws, and unmask—or elect—the Shadow Chancellor.',
+    guide: {
+      overview:
+        'Players are secretly divided into Reformists (majority) and Autocrats (Conspirators + 1 Shadow Chancellor). Reformists win by enacting 5 Reform Laws or executing the Shadow Chancellor; Autocrats win by enacting 6 Autocrat Laws or electing the Shadow Chancellor after 3+ Autocrat Laws.',
+      howToPlay: [
+        'Each round, the President nominates an eligible Chancellor (respecting Term Limits: last Chancellor always ineligible; last President ineligible when > 5 living players).',
+        'All living Senators cast a simultaneous secret JA or NEIN ballot. If > 50% vote JA, the government forms; otherwise the Election Chaos Tracker advances (at 3/3, the top Policy Tile is enacted automatically!).',
+        'Legislative Session: President draws 3 Policy Tiles, discards 1 face-down, and passes 2 to the Chancellor, who discards 1 and enacts 1.',
+        'Autocrat Laws 1–5 unlock Presidential Executive Powers (Investigate Loyalty, Special Election, Policy Peek, Execution) and Veto Power at 5 Autocrat Laws.',
+      ],
+      proTips: [
+        'In 5–6 player games the Shadow Chancellor and Conspirator know each other; in 7–10 player games the Shadow Chancellor plays blind!',
+        'Watch voting patterns carefully when 3+ Autocrat Laws are on the board—one careless JA vote can hand victory to the Shadow Chancellor.',
+      ],
+      expansionsOrModes: 'Full 5–10 player scaling (5–6p, 7–8p, 9–10p Executive Tracks) + Veto & Chaos rules.',
+    },
+  },
 ];
 
 export function getGameById(id) {
@@ -723,6 +753,28 @@ export const RO_GAME_OVERLAYS = {
       ],
       expansionsOrModes:
         'Mod Solo (1j) și Multiplayer Simultan (2–10j) cu toate cele 12 Decrete oficiale.',
+    },
+  },
+  shadowchancellor: {
+    title: 'SHADOW CHANCELLOR',
+    category: 'Deducție Socială',
+    vibe: 'Parlament Secret',
+    shortDescription:
+      'Reformiștii și Autocrații se înfruntă într-un Parlament secret pentru 5–10 jucători. Nominalizează Cancelari, votează secret JA/NEIN, promulgă legi și demască — sau alege — Cancelarul din Umbră.',
+    guide: {
+      overview:
+        'Jucătorii primesc roluri secrete: Reformiști (majoritari) sau Autocrați (Conspiratori + 1 Shadow Chancellor). Reformiștii câștigă la 5 Legi Reformiste sau prin executarea Shadow Chancellor-ului; Autocrații câștigă la 6 Legi Autocrate sau alegerea Shadow Chancellor-ului după 3+ Legi Autocrate.',
+      howToPlay: [
+        'Președintele nominalizează un Cancelar eligibil (ultimul Cancelar este mereu blocat; ultimul Președinte este blocat la > 5 jucători în viață).',
+        'Toți Senatorii votează simultan secret JA (DA) sau NEIN (NU). Cu peste 50% JA, guvernul trece; altfel crește Haosul Electoral (la 3/3 se promulgă automat prima lege din pachet!).',
+        'Sesiunea Legislativă: Președintele trage 3 legi, aruncă 1 și pasează 2 Cancelarului, care aruncă 1 și promulgă 1.',
+        'Legile Autocrate 1–5 deblochează Puteri Executive (Investigare Loialitate, Alegeri Speciale, Inspecție Pachet, Execuție) și Puterea de Veto la 5 Legi Autocrate.',
+      ],
+      proTips: [
+        'La 5–6 jucători, Shadow Chancellor și Conspiratorul se cunosc; la 7–10 jucători, Shadow Chancellor joacă pe nevăzute!',
+        'Urmărește voturile cu atenție după 3 Legi Autocrate — un singur JA greșit poate aduce victoria instantanee a Autocraților.',
+      ],
+      expansionsOrModes: 'Scalare completă 5–10 jucători (5–6j, 7–8j, 9–10j) + reguli de Veto și Haos.',
     },
   },
 };

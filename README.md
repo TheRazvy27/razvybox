@@ -2,7 +2,7 @@
 
 A cross-platform, zero-dependency browser partybox of tabletop classics rendered as dense, multi-shaded **colored ASCII art** on an HTML5 HiDPI `<canvas>` — playable on **Windows, macOS, Linux, iOS, and Android** (solo vs. AI bots, local hotseat, LAN Wi-Fi, or remote over the Internet).
 
-Currently includes **13 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas**:
+Currently includes **14 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas** (with live **EN | RO** localization):
 
 ---
 
@@ -54,6 +54,9 @@ Currently includes **13 complete tabletop classics**, all powered by a pre-baked
 
 ### 13. Cartographers (`1–10` Players)
 - **11×11 Colored ASCII Kingdom Maps:** Simultaneous flip-and-write across `4` seasons, `12` Scoring Decrees, Mountain coins, Ruins constraint, neighbor Ambush monsters, and interactive rotate/flip ghost previews.
+
+### 14. Shadow Chancellor (`5–10` Players)
+- **82×26 (`2×`) / 46×18 (`1×`) Colored ASCII Senate Chambers:** Dual Cyan Reform (`0/5`) & Crimson Autocrat (`0/6`) tracks with `5–6p` / `7–8p` / `9–10p` Presidential Executive Powers (Investigate Loyalty, Special Election, Policy Peek, Execution), Veto Power, `3/3` Election Chaos, simultaneous hidden `JA/NEIN` ballots, and strict `privateBySeat` role/vision secrecy.
 
 ---
 
