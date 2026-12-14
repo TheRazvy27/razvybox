@@ -199,7 +199,17 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
         elif action_name == "state":
             self.handle_state(code, body)
 
-    VALID_GAME_IDS = ("carcassonne", "saboteur", "loveletter", "skull", "coup", "azul", "deepsea")
+    VALID_GAME_IDS = (
+        "carcassonne",
+        "saboteur",
+        "loveletter",
+        "skull",
+        "coup",
+        "azul",
+        "deepsea",
+        "wavelength",
+        "incangold",
+    )
 
     def handle_create_room(self, body):
         host_name = str(body.get("name") or "Host").strip()[:24] or "Host"
@@ -257,7 +267,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                     "lastSeen": 0,
                 },
             ]
-            if game_id == "saboteur":
+            if game_id in ("saboteur", "skull", "incangold"):
                 default_seats.append({
                     "seatIndex": 2,
                     "name": "Player 3",
@@ -406,6 +416,17 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                                 "name": removed["name"],
                                 "lastSeen": removed["lastSeen"],
                             })
+                if body.get("addBot") and len(room["seats"]) < 12:
+                    idx = len(room["seats"])
+                    room["seats"].append({
+                        "seatIndex": idx,
+                        "name": f"Bot {idx + 1}",
+                        "colorIndex": idx % 8,
+                        "isBot": True,
+                        "claimed": False,
+                        "clientToken": None,
+                        "lastSeen": 0,
+                    })
                 if "seatUpdate" in body and isinstance(body["seatUpdate"], dict):
                     su = body["seatUpdate"]
                     idx = int(su.get("seatIndex", -1))

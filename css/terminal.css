@@ -1483,3 +1483,41 @@ code {
   margin-top: 4px;
   flex-wrap: wrap;
 }
+
+/* =========================================================
+   PARTY PACK 3: WAVELENGTH & INCAN GOLD
+   ========================================================= */
+.wl-dial-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  background: #04060a;
+}
+
+.wl-dial-canvas {
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.ig-corridor-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ig-chamber-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+}
+
+.ig-chamber-canvas {
+  width: 156px;
+  height: 148px;
+  image-rendering: pixelated;
+}

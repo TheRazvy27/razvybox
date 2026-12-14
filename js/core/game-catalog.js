@@ -231,10 +231,10 @@ export const GAME_CATALOG = [
   // ================= COMING SOON ROSTER (6 GAMES) =================
   {
     id: 'wavelength',
-    pickId: 'hub-soon-wavelength',
+    pickId: 'hub-pick-wavelength',
     artId: 'hub-art-wavelength',
     title: 'WAVELENGTH',
-    status: 'coming_soon',
+    status: 'playable',
     category: 'Voice-Chat Party',
     players: '2–12p',
     duration: '15–30m',
@@ -261,10 +261,10 @@ export const GAME_CATALOG = [
   },
   {
     id: 'incangold',
-    pickId: 'hub-soon-incangold',
+    pickId: 'hub-pick-incangold',
     artId: 'hub-art-incangold',
     title: 'INCAN GOLD',
-    status: 'coming_soon',
+    status: 'playable',
     category: 'Simultaneous Push-Your-Luck',
     players: '3–8p',
     duration: '15–20m',
