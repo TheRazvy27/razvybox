@@ -25,7 +25,8 @@
       <div class="hub-join-bar panel">
         <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <span id="hub-join-title">JOIN ANY ROOM BY CODE</span>
-          <div style="display:flex;gap:6px;align-items:center;">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button id="hub-go-online" class="btn btn-sm" style="display:none;" title="Go Online via cloudflared">🌐 Go Online</button>
             <button id="hub-toggle-lang" class="btn btn-sm" title="Switch Language (EN / RO)">EN | RO</button>
             <button id="hub-toggle-gfx" class="btn btn-sm active" title="Toggle 1x / 2x ASCII Quality">GFX: Ultra 2×</button>
           </div>
@@ -36,6 +37,7 @@
           <button id="hub-join-btn" class="btn btn-primary">▶ JOIN ROOM</button>
         </div>
         <div id="hub-join-error" class="error-text"></div>
+        <div id="hub-tunnel-bar" class="hub-tunnel-bar" style="display:none;"></div>
       </div>
 
       <div id="hub-playable-hdr" class="hub-section-hdr">PLAYABLE NOW (14 GAMES)</div>
@@ -46,6 +48,8 @@
 
   <!-- Game Guide [?] Modal -->
   <div id="hub-guide-modal" class="hub-guide-backdrop" style="display:none;" role="dialog" aria-modal="true"></div>
+  <!-- QR Invite Modal -->
+  <div id="qr-modal" class="hub-guide-backdrop" style="display:none;" role="dialog" aria-modal="true"></div>
 
   <!-- Saboteur & Party Pack Root Container -->
   <div id="saboteur-root" style="display:none;"></div>

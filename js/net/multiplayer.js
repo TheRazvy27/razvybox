@@ -5,6 +5,80 @@
 
 const MP_SESSION_KEY = 'ascii_gamebox_mp_session_v2';
 
+const tunnelListeners = new Set();
+let sharedServerInfo = null;
+let tunnelPollTimer = null;
+
+function notifyTunnelListeners() {
+  for (const fn of tunnelListeners) {
+    try {
+      fn(sharedServerInfo);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function scheduleTunnelPollIfStarting() {
+  if (tunnelPollTimer) {
+    clearTimeout(tunnelPollTimer);
+    tunnelPollTimer = null;
+  }
+  if (sharedServerInfo?.tunnelStatus === 'starting') {
+    tunnelPollTimer = setTimeout(() => {
+      refreshSharedServerInfo();
+    }, 1000);
+  }
+}
+
+export async function refreshSharedServerInfo() {
+  try {
+    const res = await fetch('/api/server-info', { cache: 'no-store' });
+    if (!res.ok) return null;
+    sharedServerInfo = await res.json();
+    notifyTunnelListeners();
+    scheduleTunnelPollIfStarting();
+    return sharedServerInfo;
+  } catch {
+    return null;
+  }
+}
+
+export async function startSharedTunnel() {
+  const res = await fetch('/api/tunnel/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const data = await res.json();
+  sharedServerInfo = data;
+  notifyTunnelListeners();
+  scheduleTunnelPollIfStarting();
+  return { ok: res.ok, data };
+}
+
+export async function stopSharedTunnel() {
+  const res = await fetch('/api/tunnel/stop', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const data = await res.json();
+  sharedServerInfo = data;
+  notifyTunnelListeners();
+  scheduleTunnelPollIfStarting();
+  return { ok: res.ok, data };
+}
+
+export function getSharedServerInfo() {
+  return sharedServerInfo;
+}
+
+export function onTunnelStatusChange(fn) {
+  tunnelListeners.add(fn);
+  return () => tunnelListeners.delete(fn);
+}
+
 export class MultiplayerClient {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -27,15 +101,9 @@ export class MultiplayerClient {
   }
 
   async fetchServerInfo() {
-    try {
-      const res = await fetch('/api/server-info', { cache: 'no-store' });
-      if (!res.ok) return null;
-      this.serverInfo = await res.json();
-      return this.serverInfo;
-    } catch {
-      this.serverInfo = null;
-      return null;
-    }
+    const info = await refreshSharedServerInfo();
+    this.serverInfo = info;
+    return info;
   }
 
   saveSession() {
@@ -251,12 +319,13 @@ export class MultiplayerClient {
 
   getInviteUrl(preferLan = false) {
     if (!this.roomCode) return '';
+    const info = sharedServerInfo || this.serverInfo;
     let base = window.location.origin;
-    if (this.serverInfo) {
-      if (!preferLan && this.serverInfo.publicUrl) {
-        base = this.serverInfo.publicUrl;
-      } else if (preferLan && this.serverInfo.lanUrl) {
-        base = this.serverInfo.lanUrl;
+    if (info) {
+      if (!preferLan && info.publicUrl) {
+        base = info.publicUrl;
+      } else if (preferLan && info.lanUrl) {
+        base = info.lanUrl;
       }
     }
     return `${base}/?room=${this.roomCode}`;

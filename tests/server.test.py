@@ -1,6 +1,9 @@
+import io
 import json
 import threading
+import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 
@@ -20,11 +23,13 @@ class ServerMultiplayerTests(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
-    def _req(self, path, method="GET", body=None):
+    def _req(self, path, method="GET", body=None, headers=None):
         url = self.base_url + path
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        headers = {"Content-Type": "application/json"} if body is not None else {}
-        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        req_headers = {"Content-Type": "application/json"} if body is not None else {}
+        if headers:
+            req_headers.update(headers)
+        req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
         with urllib.request.urlopen(req, timeout=5) as resp:
             raw = resp.read().decode("utf-8")
             return resp.status, resp.headers, raw
@@ -215,6 +220,74 @@ class ServerMultiplayerTests(unittest.TestCase):
             res = json.loads(raw)
             self.assertEqual(res["lobby"]["gameId"], gid)
             self.assertEqual(res["lobby"]["roomCode"], code)
+
+    def test_tunnel_endpoints_and_localhost_security(self):
+        # 1. Server info includes new fields
+        status, _, raw = self._req("/api/server-info")
+        self.assertEqual(status, 200)
+        info = json.loads(raw)
+        for key in ("isLocalHost", "tunnelStatus", "publicUrl", "lanUrl", "cloudflaredInstalled", "tunnelError"):
+            self.assertIn(key, info)
+        self.assertTrue(info["isLocalHost"])
+        self.assertEqual(info["tunnelStatus"], "offline")
+
+        # 2. Proxied request is NOT localhost & gets 403 on tunnel endpoints
+        _, _, raw_proxy = self._req("/api/server-info", headers={"X-Forwarded-For": "203.0.113.5"})
+        self.assertFalse(json.loads(raw_proxy)["isLocalHost"])
+        for ep in ("/api/tunnel/start", "/api/tunnel/stop"):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                self._req(ep, method="POST", body={}, headers={"X-Forwarded-For": "203.0.113.5"})
+            self.assertEqual(ctx.exception.code, 403)
+
+        # 3. Missing cloudflared returns 400 + error status gracefully
+        with mock.patch("server.shutil.which", return_value=None):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                self._req("/api/tunnel/start", method="POST", body={})
+            self.assertEqual(ctx.exception.code, 400)
+            err_body = json.loads(ctx.exception.read().decode("utf-8"))
+            self.assertEqual(err_body["tunnelStatus"], "error")
+            self.assertTrue(err_body["tunnelError"])
+
+        # Stop resets to offline
+        status, _, raw_stop = self._req("/api/tunnel/stop", method="POST", body={})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw_stop)["tunnelStatus"], "offline")
+
+        # 4. Mocked cloudflared subprocess parses public URL and stops cleanly
+        class FakeProc:
+            def __init__(self):
+                self.stdout = io.StringIO("INF +---+\nINF | https://mock-razvy.trycloudflare.com |\n")
+                self._done = threading.Event()
+
+            def poll(self):
+                return 0 if self._done.is_set() else None
+
+            def wait(self, timeout=None):
+                self._done.wait(timeout=timeout)
+                return 0
+
+            def terminate(self):
+                self._done.set()
+
+            def kill(self):
+                self._done.set()
+
+        with mock.patch("server.shutil.which", return_value="/usr/local/bin/cloudflared"), mock.patch(
+            "server.subprocess.Popen", return_value=FakeProc()
+        ):
+            status, _, raw_start = self._req("/api/tunnel/start", method="POST", body={})
+            self.assertEqual(status, 200)
+            time.sleep(0.15)
+            _, _, raw_info = self._req("/api/server-info")
+            live_info = json.loads(raw_info)
+            self.assertEqual(live_info["tunnelStatus"], "online")
+            self.assertEqual(live_info["publicUrl"], "https://mock-razvy.trycloudflare.com")
+
+            status, _, raw_stop2 = self._req("/api/tunnel/stop", method="POST", body={})
+            self.assertEqual(status, 200)
+            stop2 = json.loads(raw_stop2)
+            self.assertEqual(stop2["tunnelStatus"], "offline")
+            self.assertIsNone(stop2["publicUrl"])
 
 
 if __name__ == "__main__":

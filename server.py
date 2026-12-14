@@ -5,6 +5,7 @@ Compatible with Python 3.8+ standard library only (zero pip packages).
 """
 
 import argparse
+import atexit
 import http.server
 import json
 import mimetypes
@@ -25,12 +26,16 @@ ROOM_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # avoids 0/O/1/I
 
 ROOMS = {}
 ROOMS_LOCK = threading.Lock()
+TUNNEL_LOCK = threading.Lock()
+TUNNEL_PROC = None
 
 SERVER_INFO = {
     "port": 8080,
     "localUrl": "http://localhost:8080",
     "lanUrl": "http://127.0.0.1:8080",
     "publicUrl": None,
+    "tunnelStatus": "offline",
+    "tunnelError": None,
     "serverMode": True,
 }
 
@@ -155,7 +160,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed.path
 
         if path == "/api/server-info":
-            self.send_json(200, SERVER_INFO)
+            self.send_json(200, get_server_info_payload(self))
             return
 
         m = re.match(r"^/api/rooms/([A-Z0-9]+)/sync$", path)
@@ -176,6 +181,22 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
             body = self.read_json_body()
         except Exception:
             self.send_json(400, {"error": "Invalid JSON body"})
+            return
+
+        if path == "/api/tunnel/start":
+            if not is_localhost_request(self):
+                self.send_json(403, {"error": "Forbidden: tunnel control is restricted to localhost"})
+                return
+            ok, payload = start_tunnel(SERVER_INFO["port"])
+            self.send_json(200 if ok else 400, {**payload, "isLocalHost": True, "cloudflaredInstalled": bool(shutil.which("cloudflared"))})
+            return
+
+        if path == "/api/tunnel/stop":
+            if not is_localhost_request(self):
+                self.send_json(403, {"error": "Forbidden: tunnel control is restricted to localhost"})
+                return
+            payload = stop_tunnel()
+            self.send_json(200, {**payload, "isLocalHost": True, "cloudflaredInstalled": bool(shutil.which("cloudflared"))})
             return
 
         if path == "/api/rooms":
@@ -595,38 +616,110 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(200, resp)
 
 
+def is_localhost_request(handler):
+    client_ip = handler.client_address[0] if handler and handler.client_address else ""
+    if client_ip not in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+        return False
+    if handler.headers.get("Cf-Connecting-Ip") or handler.headers.get("X-Forwarded-For"):
+        return False
+    host = (handler.headers.get("Host") or "").lower()
+    if "trycloudflare.com" in host:
+        return False
+    return True
+
+
+def get_server_info_payload(handler=None):
+    with TUNNEL_LOCK:
+        snap = dict(SERVER_INFO)
+    snap["isLocalHost"] = is_localhost_request(handler) if handler else False
+    snap["cloudflaredInstalled"] = bool(shutil.which("cloudflared"))
+    return snap
+
+
+def stop_tunnel():
+    global TUNNEL_PROC
+    with TUNNEL_LOCK:
+        proc = TUNNEL_PROC
+        TUNNEL_PROC = None
+        if proc and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except Exception:
+                proc.kill()
+        SERVER_INFO["publicUrl"] = None
+        SERVER_INFO["tunnelStatus"] = "offline"
+        SERVER_INFO["tunnelError"] = None
+        return dict(SERVER_INFO)
+
+
+def start_tunnel(port):
+    global TUNNEL_PROC
+    with TUNNEL_LOCK:
+        if TUNNEL_PROC and TUNNEL_PROC.poll() is None:
+            return True, dict(SERVER_INFO)
+
+        cf_bin = shutil.which("cloudflared")
+        if not cf_bin:
+            SERVER_INFO["publicUrl"] = None
+            SERVER_INFO["tunnelStatus"] = "error"
+            SERVER_INFO["tunnelError"] = "cloudflared is not installed or not in PATH"
+            return False, dict(SERVER_INFO)
+
+        print("[*] Starting Cloudflare Quick Tunnel...")
+        proc = subprocess.Popen(
+            [cf_bin, "tunnel", "--url", f"http://localhost:{port}"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        TUNNEL_PROC = proc
+        SERVER_INFO["publicUrl"] = None
+        SERVER_INFO["tunnelStatus"] = "starting"
+        SERVER_INFO["tunnelError"] = None
+
+        def reader():
+            global TUNNEL_PROC
+            pattern = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+            for line in proc.stdout:
+                m = pattern.search(line)
+                if m:
+                    with TUNNEL_LOCK:
+                        if TUNNEL_PROC is proc and not SERVER_INFO["publicUrl"]:
+                            SERVER_INFO["publicUrl"] = m.group(0)
+                            SERVER_INFO["tunnelStatus"] = "online"
+                            SERVER_INFO["tunnelError"] = None
+                            print(f"\n[PUBLIC URL] {SERVER_INFO['publicUrl']}")
+                            print("             Share this link with friends anywhere on the Internet!\n")
+            proc.wait()
+            with TUNNEL_LOCK:
+                if TUNNEL_PROC is proc:
+                    TUNNEL_PROC = None
+                    if SERVER_INFO["tunnelStatus"] == "starting":
+                        SERVER_INFO["tunnelStatus"] = "error"
+                        SERVER_INFO["tunnelError"] = "cloudflared exited before providing a public URL"
+                    elif SERVER_INFO["tunnelStatus"] == "online":
+                        SERVER_INFO["tunnelStatus"] = "offline"
+                        SERVER_INFO["publicUrl"] = None
+
+        threading.Thread(target=reader, daemon=True).start()
+        return True, dict(SERVER_INFO)
+
+
+atexit.register(stop_tunnel)
+
+
 def start_cloudflared(port):
-    cf_bin = shutil.which("cloudflared")
-    if not cf_bin:
+    ok, _ = start_tunnel(port)
+    if not ok:
         print("\n[!] 'cloudflared' was not found in PATH.")
         print("    Install it for free remote internet play (no account needed):")
         print("      Windows : winget install -e --id Cloudflare.cloudflared")
         print("      macOS   : brew install cloudflared")
         print("      Linux   : https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/")
         print("    Continuing in Local + LAN Wi-Fi mode...\n")
-        return None
-
-    print("[*] Starting Cloudflare Quick Tunnel...")
-    proc = subprocess.Popen(
-        [cf_bin, "tunnel", "--url", f"http://localhost:{port}"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-    )
-
-    def reader():
-        pattern = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
-        for line in proc.stdout:
-            m = pattern.search(line)
-            if m and not SERVER_INFO["publicUrl"]:
-                SERVER_INFO["publicUrl"] = m.group(0)
-                print(f"\n[PUBLIC URL] {SERVER_INFO['publicUrl']}")
-                print("             Share this link with friends anywhere on the Internet!\n")
-
-    t = threading.Thread(target=reader, daemon=True)
-    t.start()
-    return proc
+    return TUNNEL_PROC
 
 
 def create_server(preferred_port=8080):
@@ -662,9 +755,8 @@ def main():
     print(f"  Local URL : {SERVER_INFO['localUrl']}")
     print(f"  LAN URL   : {SERVER_INFO['lanUrl']}  (same Wi-Fi)")
 
-    cf_proc = None
     if args.public:
-        cf_proc = start_cloudflared(port)
+        start_cloudflared(port)
 
     if not args.no_browser:
         try:
@@ -681,12 +773,7 @@ def main():
     finally:
         httpd.shutdown()
         httpd.server_close()
-        if cf_proc:
-            cf_proc.terminate()
-            try:
-                cf_proc.wait(timeout=3)
-            except Exception:
-                cf_proc.kill()
+        stop_tunnel()
 
 
 if __name__ == "__main__":

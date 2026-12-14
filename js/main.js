@@ -1,6 +1,7 @@
 import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
 import { GAME_CATALOG, getGameById, getLocalizedGame } from './core/game-catalog.js';
 import { getLang, onLangChange, t, toggleLang } from './core/i18n.js';
+import { renderQRCanvas } from './core/qr.js';
 import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CartographersUI } from './games/cartographers/render/ui.js';
@@ -15,7 +16,14 @@ import { ScoutUI } from './games/scout/render/ui.js';
 import { SkullUI } from './games/skull/render/ui.js';
 import { SplendorUI } from './games/splendor/render/ui.js';
 import { WavelengthUI } from './games/wavelength/render/ui.js';
-import { MultiplayerClient } from './net/multiplayer.js';
+import {
+  getSharedServerInfo,
+  MultiplayerClient,
+  onTunnelStatusChange,
+  refreshSharedServerInfo,
+  startSharedTunnel,
+  stopSharedTunnel,
+} from './net/multiplayer.js';
 
 let activeGameUI = null;
 let emblemTimer = null;
@@ -429,6 +437,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     hubGfx.addEventListener('click', () => toggleGfxQuality());
   }
 
+  initTunnelAndQrUI();
+  refreshSharedServerInfo();
+
   document.getElementById('hub-join-btn').addEventListener('click', async () => {
     const code = document.getElementById('hub-join-code').value.trim().toUpperCase();
     const name = document.getElementById('hub-join-name').value.trim() || 'Guest';
@@ -476,3 +487,209 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   showHub();
 });
+
+let tunnelErrorDismissed = false;
+
+function openQrModal(url, title = 'SCAN TO JOIN') {
+  const modal = document.getElementById('qr-modal');
+  if (!modal) return;
+  const targetUrl = String(url || window.location.href);
+  modal.innerHTML = `
+    <div class="qr-dialog panel">
+      <div class="hub-guide-hdr" style="width:100%;">
+        <strong style="color:var(--accent);">${title}</strong>
+        <button id="qr-close-btn" class="btn btn-sm" aria-label="Close">✕</button>
+      </div>
+      <div id="qr-canvas-host" class="qr-canvas-wrap"></div>
+      <a class="tunnel-url-link" href="${targetUrl}" target="_blank" rel="noopener" style="font-size:12px;">${targetUrl}</a>
+      <div style="display:flex;gap:8px;width:100%;justify-content:center;">
+        <button id="qr-copy-btn" class="btn btn-sm btn-primary">Copy Link</button>
+        <button id="qr-done-btn" class="btn btn-sm">Close</button>
+      </div>
+    </div>
+  `;
+  const host = modal.querySelector('#qr-canvas-host');
+  host.appendChild(renderQRCanvas(targetUrl, { sizePx: 220 }));
+  const close = () => {
+    modal.style.display = 'none';
+  };
+  modal.querySelector('#qr-close-btn').onclick = close;
+  modal.querySelector('#qr-done-btn').onclick = close;
+  modal.querySelector('#qr-copy-btn').onclick = () => {
+    navigator.clipboard?.writeText(targetUrl);
+  };
+  modal.onclick = (e) => {
+    if (e.target === modal) close();
+  };
+  modal.style.display = 'flex';
+}
+
+function renderHubTunnelBar(info) {
+  const goBtn = document.getElementById('hub-go-online');
+  const bar = document.getElementById('hub-tunnel-bar');
+  if (!goBtn || !bar) return;
+
+  if (!info || !info.isLocalHost) {
+    goBtn.style.display = 'none';
+    bar.style.display = 'none';
+    return;
+  }
+
+  const status = info.tunnelStatus || 'offline';
+  if (status === 'online' && info.publicUrl) {
+    goBtn.style.display = 'none';
+    bar.style.display = 'flex';
+    bar.innerHTML = `
+      <span class="tunnel-online-pill">🟢 ONLINE</span>
+      <a class="tunnel-url-link" href="${info.publicUrl}" target="_blank" rel="noopener">${info.publicUrl}</a>
+      <button id="hub-tunnel-copy" class="btn btn-sm">Copy Link</button>
+      <button id="hub-tunnel-qr" class="btn btn-sm">QR</button>
+      <button id="hub-tunnel-stop" class="btn btn-sm" style="border-color:#ef4444;color:#fca5a5;">■ Stop Tunnel</button>
+    `;
+    bar.querySelector('#hub-tunnel-copy').onclick = () => navigator.clipboard?.writeText(info.publicUrl);
+    bar.querySelector('#hub-tunnel-qr').onclick = () => openQrModal(info.publicUrl, 'PUBLIC SERVER QR');
+    bar.querySelector('#hub-tunnel-stop').onclick = () => stopSharedTunnel();
+    return;
+  }
+
+  if (status === 'starting') {
+    goBtn.style.display = 'inline-flex';
+    goBtn.disabled = true;
+    goBtn.textContent = '⏳ Starting tunnel...';
+    bar.style.display = 'none';
+    return;
+  }
+
+  goBtn.style.display = 'inline-flex';
+  goBtn.disabled = false;
+  goBtn.textContent = '🌐 Go Online';
+
+  if (status === 'error' && !tunnelErrorDismissed) {
+    bar.style.display = 'flex';
+    bar.innerHTML = `
+      <div class="tunnel-install-tip">
+        <strong>Could not start cloudflared tunnel</strong>${info.tunnelError ? `: ${info.tunnelError}` : ''}.<br/>
+        Install <code>cloudflared</code> for free remote play (no account needed):<br/>
+        • Windows: <code>winget install -e --id Cloudflare.cloudflared</code><br/>
+        • macOS: <code>brew install cloudflared</code><br/>
+        • Linux: <code>https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/</code>
+      </div>
+    `;
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+function enhanceLobbyInviteControls() {
+  const info = getSharedServerInfo();
+  const status = info?.tunnelStatus || 'offline';
+  const publicUrl = info?.publicUrl || null;
+
+  // Upgrade Party Pack & Saboteur .invite-row elements
+  document.querySelectorAll('.invite-row').forEach((row) => {
+    const input = row.querySelector('input[type="text"]');
+    if (input && publicUrl && input.value.includes('?room=')) {
+      const qIdx = input.value.indexOf('?room=');
+      const roomQuery = input.value.slice(qIdx);
+      const upgraded = `${publicUrl}/${roomQuery}`;
+      if (input.value !== upgraded) {
+        input.value = upgraded;
+        const copyBtn = row.querySelector('button');
+        if (copyBtn) {
+          copyBtn.onclick = () => navigator.clipboard?.writeText(upgraded);
+        }
+      }
+    }
+
+    if (!row.querySelector('.lobby-qr-btn')) {
+      const qrBtn = document.createElement('button');
+      qrBtn.type = 'button';
+      qrBtn.className = 'btn btn-sm lobby-qr-btn';
+      qrBtn.textContent = 'QR';
+      qrBtn.onclick = () => {
+        const val = input?.value || window.location.href;
+        openQrModal(val, 'INVITE QR');
+      };
+      row.appendChild(qrBtn);
+    }
+
+    let tunnelBtn = row.querySelector('.lobby-tunnel-btn');
+    if (info?.isLocalHost) {
+      if (!tunnelBtn) {
+        tunnelBtn = document.createElement('button');
+        tunnelBtn.type = 'button';
+        tunnelBtn.className = 'btn btn-sm lobby-tunnel-btn';
+        row.appendChild(tunnelBtn);
+      }
+      const nextText = status === 'online' && publicUrl
+        ? '🟢 ONLINE · Stop'
+        : status === 'starting'
+        ? '⏳ Starting...'
+        : '🌐 Go Online';
+      const nextDisabled = status === 'starting';
+      const nextBorder = status === 'online' && publicUrl ? 'rgb(34, 197, 94)' : '';
+      const nextColor = status === 'online' && publicUrl ? 'rgb(74, 222, 128)' : '';
+      if (tunnelBtn.disabled !== nextDisabled) tunnelBtn.disabled = nextDisabled;
+      if (tunnelBtn.style.borderColor !== nextBorder) tunnelBtn.style.borderColor = nextBorder;
+      if (tunnelBtn.style.color !== nextColor) tunnelBtn.style.color = nextColor;
+      if (tunnelBtn.textContent !== nextText) tunnelBtn.textContent = nextText;
+      tunnelBtn.onclick = status === 'online' && publicUrl
+        ? () => stopSharedTunnel()
+        : () => startSharedTunnel();
+    } else if (tunnelBtn) {
+      tunnelBtn.remove();
+    }
+  });
+
+  // Also enhance Carcassonne's .lobby-invite-actions
+  const carcActions = document.querySelector('.lobby-invite-actions');
+  const carcUrlBox = document.getElementById('lobby-invite-url');
+  if (carcActions && carcUrlBox) {
+    if (publicUrl && carcUrlBox.textContent.includes('?room=')) {
+      const qIdx = carcUrlBox.textContent.indexOf('?room=');
+      carcUrlBox.textContent = `${publicUrl}/${carcUrlBox.textContent.slice(qIdx)}`;
+    }
+    if (!carcActions.querySelector('.lobby-qr-btn')) {
+      const qrBtn = document.createElement('button');
+      qrBtn.type = 'button';
+      qrBtn.className = 'btn btn-sm lobby-qr-btn';
+      qrBtn.textContent = 'QR';
+      qrBtn.onclick = () => openQrModal(carcUrlBox.textContent.trim() || window.location.href, 'INVITE QR');
+      carcActions.appendChild(qrBtn);
+    }
+  }
+}
+
+function initTunnelAndQrUI() {
+  const goBtn = document.getElementById('hub-go-online');
+  if (goBtn) {
+    goBtn.addEventListener('click', async () => {
+      tunnelErrorDismissed = false;
+      goBtn.disabled = true;
+      goBtn.textContent = '⏳ Starting tunnel...';
+      await startSharedTunnel();
+    });
+  }
+
+  onTunnelStatusChange((info) => {
+    renderHubTunnelBar(info);
+    enhanceLobbyInviteControls();
+  });
+
+  let enhancing = false;
+  const observer = new MutationObserver(() => {
+    if (enhancing) return;
+    enhancing = true;
+    try {
+      enhanceLobbyInviteControls();
+    } finally {
+      enhancing = false;
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: false });
+  // Also watch game roots for lobby renders
+  ['party-root', 'saboteur-root', 'setup-screen'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { childList: true, subtree: true });
+  });
+}
