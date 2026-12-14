@@ -1521,3 +1521,57 @@ code {
   height: 148px;
   image-rendering: pixelated;
 }
+
+/* =========================================================
+   PARTY PACK 4: HANABI & SCOUT
+   ========================================================= */
+.han-stacks-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.han-stack-card {
+  min-width: 88px;
+  text-align: center;
+  padding: 6px 10px;
+}
+
+.han-hand-row,
+.sct-cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.han-self-card,
+.sct-hand-card {
+  border: 2px solid transparent;
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.han-self-card.selected,
+.sct-hand-card.selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.35);
+}
+
+.han-card-canvas {
+  width: 112px;
+  height: 144px;
+  image-rendering: pixelated;
+}
+
+.sct-card-canvas {
+  width: 84px;
+  height: 152px;
+  image-rendering: pixelated;
+}
+
+.sct-insert-slot {
+  min-width: 32px;
+  min-height: 44px;
+  font-weight: bold;
+}

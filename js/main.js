@@ -4,9 +4,11 @@ import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CoupUI } from './games/coup/render/ui.js';
 import { DeepSeaUI } from './games/deepsea/render/ui.js';
+import { HanabiUI } from './games/hanabi/render/ui.js';
 import { IncanGoldUI } from './games/incangold/render/ui.js';
 import { LoveLetterUI } from './games/loveletter/render/ui.js';
 import { SaboteurUI } from './games/saboteur/render/ui.js';
+import { ScoutUI } from './games/scout/render/ui.js';
 import { SkullUI } from './games/skull/render/ui.js';
 import { WavelengthUI } from './games/wavelength/render/ui.js';
 import { MultiplayerClient } from './net/multiplayer.js';
@@ -164,7 +166,9 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
     gameId === 'azul' ||
     gameId === 'deepsea' ||
     gameId === 'wavelength' ||
-    gameId === 'incangold'
+    gameId === 'incangold' ||
+    gameId === 'hanabi' ||
+    gameId === 'scout'
   ) {
     document.getElementById('setup-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'none';
@@ -179,6 +183,8 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
       deepsea: DeepSeaUI,
       wavelength: WavelengthUI,
       incangold: IncanGoldUI,
+      hanabi: HanabiUI,
+      scout: ScoutUI,
     };
     const UIClass = UIMap[gameId];
     activeGameUI = new UIClass(partyRoot, {

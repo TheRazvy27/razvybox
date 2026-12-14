@@ -209,6 +209,8 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
         "deepsea",
         "wavelength",
         "incangold",
+        "hanabi",
+        "scout",
     )
 
     def handle_create_room(self, body):
