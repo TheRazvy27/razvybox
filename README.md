@@ -2,7 +2,7 @@
 
 A cross-platform, zero-dependency browser partybox of tabletop classics rendered as dense, multi-shaded **colored ASCII art** on an HTML5 HiDPI `<canvas>` — playable on **Windows, macOS, Linux, iOS, and Android** (solo vs. AI bots, local hotseat, LAN Wi-Fi, or remote over the Internet).
 
-Currently includes **14 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas** (with live **EN | RO** localization):
+Currently includes **15 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas** (with live **EN | RO** localization):
 
 ---
 
@@ -57,6 +57,9 @@ Currently includes **14 complete tabletop classics**, all powered by a pre-baked
 
 ### 14. Shadow Chancellor (`5–10` Players)
 - **82×26 (`2×`) / 46×18 (`1×`) Colored ASCII Senate Chambers:** Dual Cyan Reform (`0/5`) & Crimson Autocrat (`0/6`) tracks with `5–6p` / `7–8p` / `9–10p` Presidential Executive Powers (Investigate Loyalty, Special Election, Policy Peek, Execution), Veto Power, `3/3` Election Chaos, simultaneous hidden `JA/NEIN` ballots, and strict `privateBySeat` role/vision secrecy.
+
+### 15. Signal Intruder (`3–10` Players + Optional TV Stage Mode)
+- **Neon ASCII Segment Clock & Classified Dossier (`Ultra 2×` / `1×`):** `30` bilingual locations (`EN` & `RO`) with `7–10` unique roles each, Tap-to-Hide phone privacy toggle, interactive 30-location cross-out grid, unanimous `ACCUSATION_VOTE` with clock pause/resume, instant `INTRUDER_GUESS`, `FINAL_VOTE` on timer expiry, and optional **TV / Stage Display Mode** (`privateState: null`).
 
 ---
 

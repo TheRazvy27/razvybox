@@ -6,6 +6,7 @@ import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CartographersUI } from './games/cartographers/render/ui.js';
 import { ShadowChancellorUI } from './games/shadowchancellor/render/ui.js';
+import { SignalIntruderUI } from './games/signalintruder/render/ui.js';
 import { CoupUI } from './games/coup/render/ui.js';
 import { DeepSeaUI } from './games/deepsea/render/ui.js';
 import { HanabiUI } from './games/hanabi/render/ui.js';
@@ -153,6 +154,12 @@ function startEmblemAnimation() {
         `<span style="color:#ef4444">  [AUTOCRAT 0/6] </span>\n` +
         `<span style="color:#f8fafc">  [JA]  or  [NEIN]</span>`
     );
+    setEl(
+      'hub-art-signalintruder',
+      `<span style="color:#38bdf8">  [08:00] </span><span style="color:#2dd4bf">30 LOCS ${spark}</span>\n` +
+        `<span style="color:#ef4444">  [!] INTRUDER ??? </span>\n` +
+        `<span style="color:#facc15">  [TV STAGE / QR]  </span>`
+    );
     frame++;
   };
   render();
@@ -190,7 +197,8 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
     gameId === 'scout' ||
     gameId === 'splendor' ||
     gameId === 'cartographers' ||
-    gameId === 'shadowchancellor'
+    gameId === 'shadowchancellor' ||
+    gameId === 'signalintruder'
   ) {
     document.getElementById('setup-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'none';
@@ -210,6 +218,7 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
       splendor: SplendorUI,
       cartographers: CartographersUI,
       shadowchancellor: ShadowChancellorUI,
+      signalintruder: SignalIntruderUI,
     };
     const UIClass = UIMap[gameId];
     activeGameUI = new UIClass(partyRoot, {

@@ -441,6 +441,36 @@ export const GAME_CATALOG = [
       expansionsOrModes: 'Full 5–10 player scaling (5–6p, 7–8p, 9–10p Executive Tracks) + Veto & Chaos rules.',
     },
   },
+  {
+    id: 'signalintruder',
+    pickId: 'hub-pick-signalintruder',
+    artId: 'hub-art-signalintruder',
+    title: 'SIGNAL INTRUDER',
+    status: 'playable',
+    category: 'Social Deduction',
+    players: '3–10p',
+    duration: '15–30m',
+    complexity: 'Light',
+    vibe: 'Spy Interrogation',
+    accentColor: '#2dd4bf',
+    shortDescription:
+      'Every Agent shares the same secret location and a unique role—except the Signal Intruder, who knows nothing! Interrogate suspects before the neon countdown hits 0:00, or use optional TV Stage Mode for living-room play.',
+    guide: {
+      overview:
+        'Over 1, 3, or 5 timed rounds (5/8/10 min), Agents try to unmask the Intruder through sharp, subtle questions, while the Intruder tries to blend in and deduce the secret location from the 30-location grid.',
+      howToPlay: [
+        'Each round, Agents receive the same secret Location + a unique Role; the Intruder receives no location.',
+        'Players question each other aloud starting with the highlighted First Questioner. Tap locations in your grid to cross them out.',
+        'Click [!] ACCUSE to pause the clock and trigger a unanimous GUILTY vote—or the Intruder may click [🎯] GUESS LOCATION at any time to win instantly if right!',
+        'Optional TV / Stage Display Mode turns the Host screen into a public big-screen clock + QR + 30-location grid with zero secrets.',
+      ],
+      proTips: [
+        'Ask questions specific enough to expose someone who does not know the location, yet vague enough not to give it away to the Intruder!',
+        'Use Tap to Hide Role on your phone if friends are sitting nearby.',
+      ],
+      expansionsOrModes: '30 Bilingual Locations (EN & RO), 1–2 Intruders (7–10p), and Optional TV / Stage Display Mode.',
+    },
+  },
 ];
 
 export function getGameById(id) {
@@ -775,6 +805,28 @@ export const RO_GAME_OVERLAYS = {
         'Urmărește voturile cu atenție după 3 Legi Autocrate — un singur JA greșit poate aduce victoria instantanee a Autocraților.',
       ],
       expansionsOrModes: 'Scalare completă 5–10 jucători (5–6j, 7–8j, 9–10j) + reguli de Veto și Haos.',
+    },
+  },
+  signalintruder: {
+    title: 'SIGNAL INTRUDER',
+    category: 'Deducție Socială',
+    vibe: 'Interogatoriu Spion',
+    shortDescription:
+      'Toți Agenții primesc aceeași locație secretă și un rol unic — cu excepția Intrusului, care nu știe nimic! Interoghează suspecții înainte ca ceasul să ajungă la 0:00 sau folosește Modul Ecran TV în sufragerie.',
+    guide: {
+      overview:
+        'Pe parcursul a 1, 3 sau 5 runde cronometrate (5/8/10 min), Agenții încearcă să demaște Intrusul prin întrebări subtile, în timp ce Intrusul încearcă să deducă locația secretă din grila cu 30 de locații.',
+      howToPlay: [
+        'Fiecare Agent primește aceeași Locație secretă și un Rol unic; Intrusul nu primește nicio locație.',
+        'Jucătorii își pun întrebări cu voce tare începând cu Primul Întrebător. Apasă pe locațiile din grilă pentru a le tăia.',
+        'Apasă [!] ACUZĂ pentru a pune ceasul pe pauză și a vota unanim VINOVAT — sau Intrusul poate apăsa [🎯] GHICEȘTE LOCAȚIA oricând!',
+        'Modul Opțional Ecran TV transformă ecranul Gazdei într-un afișaj public cu ceas mare, cod QR și cele 30 de locații, fără secrete.',
+      ],
+      proTips: [
+        'Pune întrebări suficient de specifice încât să prinzi Intrusul, dar destul de vagi încât să nu îi dezvălui locația!',
+        'Folosește butonul de ascundere a rolului pe telefon dacă jucați în aceeași cameră.',
+      ],
+      expansionsOrModes: '30 Locații Bilingve (EN & RO), 1–2 Intruși (7–10j) și Mod Opțional Ecran TV / Scenă.',
     },
   },
 };
