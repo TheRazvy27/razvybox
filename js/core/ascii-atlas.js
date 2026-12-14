@@ -12,9 +12,14 @@ const FONT_FAMILY =
   '"SF Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "Roboto Mono", monospace';
 
 const listeners = new Set();
+const registeredCaches = new Set();
+
+export function isMobileViewport() {
+  return typeof window !== 'undefined' && window.innerWidth <= 900;
+}
 
 export function getDefaultGfxQuality() {
-  if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+  if (isMobileViewport()) {
     return 'standard';
   }
   return 'ultra';
@@ -23,6 +28,7 @@ export function getDefaultGfxQuality() {
 export function getGfxQuality() {
   try {
     const saved = localStorage.getItem(GFX_QUALITY_KEY);
+    if (saved === 'ultra4x') return isMobileViewport() ? 'ultra' : 'ultra4x';
     if (saved === 'ultra' || saved === 'standard') return saved;
   } catch {
     // ignore
@@ -31,15 +37,30 @@ export function getGfxQuality() {
 }
 
 export function isUltraQuality() {
-  return getGfxQuality() === 'ultra';
+  return getGfxQuality() !== 'standard';
+}
+
+export function isUltra4xQuality() {
+  return getGfxQuality() === 'ultra4x';
+}
+
+export function getGfxLabel(compact = false) {
+  const q = getGfxQuality();
+  if (q === 'ultra4x') return compact ? '4× EXP' : 'GFX: Ultra 4× (Exp)';
+  if (q === 'ultra') return compact ? '2×' : (isMobileViewport() ? 'GFX: Ultra 2× (Exp)' : 'GFX: Ultra 2×');
+  return compact ? '1×' : 'GFX: Std 1×';
 }
 
 export function setGfxQuality(quality) {
-  const q = quality === 'standard' ? 'standard' : 'ultra';
+  let q = quality === 'standard' ? 'standard' : quality === 'ultra4x' ? 'ultra4x' : 'ultra';
+  if (q === 'ultra4x' && isMobileViewport()) q = 'ultra';
   try {
     localStorage.setItem(GFX_QUALITY_KEY, q);
   } catch {
     // ignore
+  }
+  for (const cache of registeredCaches) {
+    try { cache.clear(); } catch { /* ignore */ }
   }
   for (const fn of listeners) {
     try { fn(q); } catch { /* ignore */ }
@@ -48,7 +69,13 @@ export function setGfxQuality(quality) {
 }
 
 export function toggleGfxQuality() {
-  return setGfxQuality(isUltraQuality() ? 'standard' : 'ultra');
+  const q = getGfxQuality();
+  if (isMobileViewport()) {
+    return setGfxQuality(q === 'standard' ? 'ultra' : 'standard');
+  }
+  if (q === 'standard') return setGfxQuality('ultra');
+  if (q === 'ultra') return setGfxQuality('ultra4x');
+  return setGfxQuality('standard');
 }
 
 export function onGfxQualityChange(fn) {
@@ -62,10 +89,12 @@ export function onGfxQualityChange(fn) {
 export class LRUCanvasCache {
   constructor() {
     this.map = new Map();
+    registeredCaches.add(this);
   }
 
   getMaxEntries() {
-    if (typeof window !== 'undefined' && window.innerWidth <= 900) return 90;
+    if (isUltra4xQuality()) return 64;
+    if (isMobileViewport()) return 90;
     return 180;
   }
 
@@ -165,15 +194,27 @@ export function parseCssColorRgb(color) {
  * using the pre-baked glyph alpha atlas (zero per-cell fillText() calls).
  */
 export function rasterizeAsciiGridToCanvas(grid, cols, rows, cellW, cellH, glowMode = false, dpr = 1) {
-  const scale = Math.min(2, Math.max(1, dpr));
-  const pw = Math.round(cols * cellW * scale);
-  const ph = Math.round(rows * cellH * scale);
-  const cw = Math.round(cellW * scale);
-  const chPx = Math.round(cellH * scale);
+  const is4x = isUltra4xQuality();
+  let scale = Math.min(is4x ? 4 : 2, Math.max(1, is4x ? Math.max(2, dpr * 2) : dpr));
+  // Cap any single canvas dimension <= 768px when 4x is active (REQ-GFX-012)
+  if (is4x) {
+    const maxRaw = Math.max(cols * cellW, rows * cellH);
+    if (maxRaw * scale > 768) {
+      scale = Math.max(1, 768 / maxRaw);
+    }
+  }
+  const cw = Math.max(2, Math.round(cellW * scale));
+  const chPx = Math.max(2, Math.round(cellH * scale));
+  const pw = cols * cw;
+  const ph = rows * chPx;
 
   const out = document.createElement('canvas');
   out.width = pw;
   out.height = ph;
+  if (is4x) {
+    out.style.width = `${Math.round(cols * cellW)}px`;
+    out.style.height = `${Math.round(rows * cellH)}px`;
+  }
   const ctx = out.getContext('2d');
 
   const { glyphs, bakeChar } = getGlyphAtlasMasks(cw, chPx);

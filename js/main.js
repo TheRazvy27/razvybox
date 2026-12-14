@@ -1,4 +1,4 @@
-import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
+import { getGfxLabel, isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
 import { GAME_CATALOG, getGameById, getLocalizedGame } from './core/game-catalog.js';
 import { getLang, onLangChange, t, toggleLang } from './core/i18n.js';
 import { renderQRCanvas } from './core/qr.js';
@@ -7,6 +7,7 @@ import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CartographersUI } from './games/cartographers/render/ui.js';
 import { ShadowChancellorUI } from './games/shadowchancellor/render/ui.js';
 import { SignalIntruderUI } from './games/signalintruder/render/ui.js';
+import { WhistUI } from './games/whist/render/ui.js';
 import { CoupUI } from './games/coup/render/ui.js';
 import { DeepSeaUI } from './games/deepsea/render/ui.js';
 import { HanabiUI } from './games/hanabi/render/ui.js';
@@ -34,7 +35,7 @@ function updateHubGfxButton() {
   if (!btn) return;
   const ultra = isUltraQuality();
   btn.classList.toggle('active', ultra);
-  btn.textContent = ultra ? 'GFX: Ultra 2×' : 'GFX: Std 1×';
+  btn.textContent = getGfxLabel(false);
 }
 
 function showHub() {
@@ -160,6 +161,12 @@ function startEmblemAnimation() {
         `<span style="color:#ef4444">  [!] INTRUDER ??? </span>\n` +
         `<span style="color:#facc15">  [TV STAGE / QR]  </span>`
     );
+    setEl(
+      'hub-art-whist',
+      `<span style="color:#e2e8f0">  [A♠] </span><span style="color:#ff4d6d">[K♥] </span><span style="color:#fb923c">[Q♦] </span><span style="color:#4ade80">[J♣]</span>\n` +
+        `<span style="color:#facc15">  1–8–1 · PE FRUNTE ${spark}</span>\n` +
+        `<span style="color:#38bdf8">  5-STREAK: +10/-10 </span>`
+    );
     frame++;
   };
   render();
@@ -198,7 +205,8 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
     gameId === 'splendor' ||
     gameId === 'cartographers' ||
     gameId === 'shadowchancellor' ||
-    gameId === 'signalintruder'
+    gameId === 'signalintruder' ||
+    gameId === 'whist'
   ) {
     document.getElementById('setup-screen').style.display = 'none';
     document.getElementById('game-screen').style.display = 'none';
@@ -219,6 +227,7 @@ function launchGame(gameId, mpClient = null, prejoinedLobby = null) {
       cartographers: CartographersUI,
       shadowchancellor: ShadowChancellorUI,
       signalintruder: SignalIntruderUI,
+      whist: WhistUI,
     };
     const UIClass = UIMap[gameId];
     activeGameUI = new UIClass(partyRoot, {

@@ -881,8 +881,8 @@ code {
 .party-main-grid {
   display: grid;
   grid-template-columns: 1fr 290px;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 8px 12px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -891,7 +891,30 @@ code {
 .party-table-col {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   min-width: 0;
+  min-height: 0;
+}
+
+.party-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (min-width: 901px) {
+  .sab-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+  .party-main-grid {
+    overflow: hidden;
+  }
+  .party-table-col {
+    overflow-y: auto;
+  }
 }
 
 .party-banner {

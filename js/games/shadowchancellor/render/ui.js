@@ -687,7 +687,10 @@ export class ShadowChancellorUI {
       frame: this.frame,
     });
     cvs.style.maxWidth = '100%';
+    cvs.style.maxHeight = 'calc(100dvh - 235px)';
+    cvs.style.width = 'auto';
     cvs.style.height = 'auto';
+    cvs.style.objectFit = 'contain';
     boardHost.appendChild(cvs);
 
     this.bindControlEvents(s, mySeat, priv, canAct);

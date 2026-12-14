@@ -471,6 +471,36 @@ export const GAME_CATALOG = [
       expansionsOrModes: '30 Bilingual Locations (EN & RO), 1–2 Intruders (7–10p), and Optional TV / Stage Display Mode.',
     },
   },
+  {
+    id: 'whist',
+    pickId: 'hub-pick-whist',
+    artId: 'hub-art-whist',
+    title: 'ROMANIAN WHIST',
+    status: 'playable',
+    category: 'Trick-Taking',
+    players: '3–6p',
+    duration: '25–45m',
+    complexity: 'Medium',
+    vibe: 'Pe Frunte & Streaks',
+    accentColor: '#facc15',
+    shortDescription:
+      'Classic 3–6 player Romanian Whist with exact-bid contracts, compulsory trumping, 1-card Forehead (Pe frunte) rounds, and +10/-10 5-streak bonuses across 1–8–1 or Quick schedules.',
+    guide: {
+      overview:
+        'Bid the exact number of tricks you will win each hand across a rising-and-falling schedule (1 to 8 cards and back). Exact bids score +5 + bid; misses lose the difference. Hit 5 exact bids in a row for a +10 Premiu bonus!',
+      howToPlay: [
+        'Deck scales to 8 cards per player (24/32/40/48 cards for 3/4/5/6p). A face-up card sets Trump on 1–7 card hands; 8-card hands are No Trump.',
+        'Bidding proceeds clockwise; the Dealer cannot make the sum of all bids equal the number of cards dealt.',
+        'Must follow suit if able; if void, must play Trump (compulsory trump). Optional Mandatory Overtrumping & No 3 consecutive 0-bids toggles.',
+        'On 1-card Forehead (Pe frunte) hands, you see every opponent’s card while your own card stays hidden until played!',
+      ],
+      proTips: [
+        'On Pe frunte hands, watch whether opponents hold high Aces or Trump before bidding 1!',
+        'Protecting a 4-hand win streak for the +10 Premiu is often worth playing conservatively.',
+      ],
+      expansionsOrModes: 'Schedules (1–8–1, 8–1–8, Quick), 1-Card Modes (Forehead / Regular / Blind), Streaks (+10/+5/Off), Mandatory Overtrumping.',
+    },
+  },
 ];
 
 export function getGameById(id) {
@@ -827,6 +857,28 @@ export const RO_GAME_OVERLAYS = {
         'Folosește butonul de ascundere a rolului pe telefon dacă jucați în aceeași cameră.',
       ],
       expansionsOrModes: '30 Locații Bilingve (EN & RO), 1–2 Intruși (7–10j) și Mod Opțional Ecran TV / Scenă.',
+    },
+  },
+  whist: {
+    title: 'WHIST ROMÂNESC',
+    category: 'Joc de Levate',
+    vibe: 'Pe Frunte & Serii',
+    shortDescription:
+      'Whist Românesc clasic pentru 3–6 jucători cu licitație exactă, atu obligatoriu, runde de 1 carte Pe frunte și premii/penalizări de +10/-10 la 5 mâini consecutive.',
+    guide: {
+      overview:
+        'Licitează numărul exact de levate pe care le vei lua în fiecare mână (1 până la 8 cărți și înapoi). Licitația exactă aduce +5 + licitația; greșeala scade diferența. 5 reușite la rând aduc +10 Premiu!',
+      howToPlay: [
+        'Pachetul se adaptează la 8 cărți/jucător (24/32/40/48 cărți pentru 3/4/5/6j). O carte întoarsă stabilește Atu-ul la 1–7 cărți; la 8 cărți se joacă fără atu.',
+        'Licitația merge în sensul acelor de ceasornic; Dealer-ul nu poate alege valoarea care face suma licitațiilor egală cu numărul de cărți.',
+        'Ești obligat să dai la culoare; dacă nu ai, ești obligat să tai cu atu. Opțiuni pentru supratǎiere obligatorie și interzis 3 de 0 la rând.',
+        'La mâinile de 1 carte Pe frunte, vezi cărțile tuturor adversarilor în timp ce cartea ta rămâne ascunsă până la joc!',
+      ],
+      proTips: [
+        'Pe mâinile Pe frunte, verifică dacă adversarii au Ași sau Atu înainte să licitezi 1!',
+        'Protejarea unei serii de 4 reușite pentru bonusul de +10 Premiu îți poate decide meciul.',
+      ],
+      expansionsOrModes: 'Programe (1–8–1, 8–1–8, Rapid), Mod 1 Carte (Pe frunte / Normal / Orb), Serii (+10/+5/Oprit), Supratǎiere obligatorie.',
     },
   },
 };

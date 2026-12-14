@@ -1,4 +1,4 @@
-import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from '../../../core/ascii-atlas.js';
+import { getGfxLabel, isUltraQuality, onGfxQualityChange, toggleGfxQuality } from '../../../core/ascii-atlas.js';
 import { playTurnChime } from '../../../core/audio.js';
 import {
   createColorSwatchPicker,
@@ -394,6 +394,11 @@ export class DeepSeaUI {
     const o2Pct = Math.round((s.oxygen / s.maxOxygen) * 100);
     const o2Col = s.oxygen > 14 ? '#38bdf8' : s.oxygen > 7 ? '#facc15' : '#ef4444';
     const myPlayer = s.players[mySeat] || s.players[0];
+    const activeDiver = s.players[s.currentPlayerIndex] || myPlayer;
+    const nextDrain = activeDiver && !activeDiver.returnedToSub ? activeDiver.carriedChips.length : 0;
+    const barSegs = Array.from({ length: 25 }, (_, idx) =>
+      `<span style="flex:1;height:14px;border-radius:2px;background:${idx < s.oxygen ? o2Col : '#1e293b'};opacity:${idx < s.oxygen ? 1 : 0.45};"></span>`
+    ).join('');
 
     this.root.innerHTML = `
       <div class="sab-shell">
@@ -405,7 +410,7 @@ export class DeepSeaUI {
             ${this.isMultiplayer ? `<span id="dsa-conn-pill" class="conn-pill">Connected</span>` : ''}
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button id="dsa-gfx" class="btn btn-sm">${isUltraQuality() ? '2×' : '1×'}</button>
+            <button id="dsa-gfx" class="btn btn-sm">${getGfxLabel(true)}</button>
             <button id="dsa-glow" class="btn btn-sm ${this.glow ? 'active' : ''}">Glow</button>
             <button id="dsa-hub" class="btn btn-sm">Hub</button>
           </div>
@@ -413,6 +418,14 @@ export class DeepSeaUI {
 
         <div class="party-main-grid">
           <div class="party-table-col">
+            <div id="dsa-o2-tank" class="panel" style="padding:10px 14px;border-color:${o2Col};background:#070b12;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+                <span style="font-size:18px;font-weight:bold;color:${o2Col};letter-spacing:1px;">O₂ TANK: ${s.oxygen} / 25 (${o2Pct}%)</span>
+                <span style="font-size:13px;color:${nextDrain > 0 ? '#facc15' : '#94a3b8'};font-weight:bold;">Drain next turn: -${nextDrain} O₂</span>
+              </div>
+              <div style="display:flex;gap:3px;width:100%;">${barSegs}</div>
+            </div>
+
             <div class="party-banner" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <span>${s.lastActionText}</span>
               ${s.lastDice ? `<span style="color:var(--gold);">Last Roll: [${s.lastDice.d1}+${s.lastDice.d2}] − ${s.lastDice.penalty} = ${s.lastDice.steps} steps</span>` : ''}

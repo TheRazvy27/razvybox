@@ -139,8 +139,8 @@ export function renderSenateCanvas({
     putText(g, 2, 13, autocratLaws >= 3 ? '! >=3 LAWS: SHADOW CHANCELLOR WIN RISK !' : '5 Reform Laws or Execute Shadow = WIN', autocratLaws >= 3 ? '#f87171' : '#64748b');
   }
 
-  const cellW = ultra ? 9 : 10;
-  const cellH = ultra ? 18 : 19;
+  const cellW = ultra ? 8 : 10;
+  const cellH = ultra ? 15 : 18;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr);
 }

@@ -32,7 +32,7 @@ export function renderDeepSeaTrenchCanvas(state, { glow = true, frame = 0 } = {}
   const ultra = isUltraQuality();
   const cols = ultra ? 96 : 48;
   const rowPerStep = ultra ? 3 : 2;
-  const headerRows = ultra ? 8 : 6;
+  const headerRows = ultra ? 10 : 8;
   const rows = headerRows + state.path.length * rowPerStep + 3;
   const g = makeGrid(cols, rows);
 
@@ -42,13 +42,21 @@ export function renderDeepSeaTrenchCanvas(state, { glow = true, frame = 0 } = {}
     g[0][x] = { ch: (x + frame) % 2 === 0 ? '~' : '-', color: waveCol };
   }
 
-  // Submarine ASCII art at top
-  const o2Color = state.oxygen > 14 ? '#38bdf8' : state.oxygen > 7 ? '#facc15' : '#ef4444';
-  const subX = Math.floor(cols / 2) - 12;
-  putText(g, subX, 1, '      .===[PERISCOPE]==.', '#facc15');
-  putText(g, subX, 2, '  ___/___[ SUBMARINE ]___\\___', '#38bdf8');
-  putText(g, subX, 3, ` (   O2: ${String(state.oxygen).padStart(2, ' ')}/25   R${state.round}/3   )`, o2Color);
-  putText(g, subX, 4, '  `=========================`', '#38bdf8');
+  // Enlarged Submarine & Oxygen Tank ASCII art at top
+  const pulse = frame % 2 === 0;
+  const o2Color = state.oxygen > 14 ? '#38bdf8' : state.oxygen > 7 ? '#facc15' : (pulse ? '#ef4444' : '#fb7185');
+  const activeDiver = state.players[state.currentPlayerIndex];
+  const nextDrain = activeDiver && !activeDiver.returnedToSub ? activeDiver.carriedChips.length : 0;
+  const barWidth = ultra ? 25 : 15;
+  const filled = Math.round((state.oxygen / (state.maxOxygen || 25)) * barWidth);
+  const barStr = '#'.repeat(Math.max(0, filled)) + '.'.repeat(Math.max(0, barWidth - filled));
+
+  const subX = Math.max(1, Math.floor(cols / 2) - (ultra ? 22 : 18));
+  putText(g, subX, 1, '          .===[PERISCOPE]==.', '#facc15');
+  putText(g, subX, 2, '  _______/___[ SUBMARINE ]___\\_______', '#38bdf8');
+  putText(g, subX, 3, ` |  O2 TANK: ${String(state.oxygen).padStart(2, ' ')}/25  R${state.round}/3  DRAIN:-${nextDrain} |`, o2Color);
+  putText(g, subX, 4, ` |  [${barStr}]  |`, o2Color);
+  putText(g, subX, 5, '  `==================================`', '#38bdf8');
 
   // Divers inside Sub
   const inSub = state.players.filter((p) => p.pos < 0);

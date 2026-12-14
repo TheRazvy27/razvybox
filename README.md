@@ -2,7 +2,7 @@
 
 A cross-platform, zero-dependency browser partybox of tabletop classics rendered as dense, multi-shaded **colored ASCII art** on an HTML5 HiDPI `<canvas>` — playable on **Windows, macOS, Linux, iOS, and Android** (solo vs. AI bots, local hotseat, LAN Wi-Fi, or remote over the Internet).
 
-Currently includes **15 complete tabletop classics**, all powered by a pre-baked **Ultra 2× / Standard 1× Colored ASCII Glyph Atlas** (with live **EN | RO** localization):
+Currently includes **16 complete tabletop classics**, all powered by a pre-baked **Ultra 4× / 2× / 1× Colored ASCII Glyph Atlas** (with live **EN | RO** localization):
 
 ---
 
@@ -60,6 +60,9 @@ Currently includes **15 complete tabletop classics**, all powered by a pre-baked
 
 ### 15. Signal Intruder (`3–10` Players + Optional TV Stage Mode)
 - **Neon ASCII Segment Clock & Classified Dossier (`Ultra 2×` / `1×`):** `30` bilingual locations (`EN` & `RO`) with `7–10` unique roles each, Tap-to-Hide phone privacy toggle, interactive 30-location cross-out grid, unanimous `ACCUSATION_VOTE` with clock pause/resume, instant `INTRUDER_GUESS`, `FINAL_VOTE` on timer expiry, and optional **TV / Stage Display Mode** (`privateState: null`).
+
+### 16. Romanian Whist (`3–6` Players)
+- **High-Res Colored ASCII Playing Cards (`4×` / `2×` / `1×`):** Exact `24/32/40/48`-card deck scaling, `1–8–1` / `8–1–8` / `Quick` schedules, `1`-card **Forehead (*Pe frunte*)** reverse-info mode (`privateBySeat` masking), compulsory trumping, dealer bid-sum restriction, classic Whist score sheet with `5`-streak `+10/-10` bonuses, and optional `No 3 consecutive 0-bids` & `Mandatory Overtrumping` house rules.
 
 ---
 
