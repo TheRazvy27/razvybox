@@ -1,4 +1,4 @@
-import { WAVELENGTH_SPECTRUMS } from '../js/games/wavelength/data/spectrums.js';
+import { WAVELENGTH_SPECTRUMS, WAVELENGTH_SPECTRUMS_RO } from '../js/games/wavelength/data/spectrums.js';
 import { stepWavelengthBot } from '../js/games/wavelength/engine/bot.js';
 import {
   createWavelengthState,
@@ -104,6 +104,24 @@ test('Full 4-player Team Wavelength AI bot match reaches GAME_OVER', () => {
   }
   assert(st.phase === WL_PHASES.GAME_OVER, 'Wavelength match reaches GAME_OVER');
   assert(st.winners.length >= 2, 'Winning team has winners');
+});
+
+test('Romanian spectrum deck & synchronized wordLanguage', () => {
+  assert(WAVELENGTH_SPECTRUMS_RO.length >= 100, `Expected >= 100 RO spectrums, got ${WAVELENGTH_SPECTRUMS_RO.length}`);
+  const st = createWavelengthState({
+    players: [
+      { name: 'Ana', team: 0 },
+      { name: 'Mihai', team: 1 },
+    ],
+    mode: 'COOP',
+    wordLanguage: 'ro',
+    seed: 77,
+  });
+  assert(st.wordLanguage === 'ro', 'State stores wordLanguage = ro');
+  const roSet = new Set(WAVELENGTH_SPECTRUMS_RO.map(([l, r]) => `${l}::${r}`));
+  assert(roSet.has(`${st.spectrum.left}::${st.spectrum.right}`), 'Drawn spectrum comes from WAVELENGTH_SPECTRUMS_RO');
+  const net = sanitizeWavelengthStateForNetwork(st);
+  assert(net.publicState.wordLanguage === 'ro', 'publicState preserves wordLanguage = ro');
 });
 
 log(`\nWavelength Tests: ${passed} passed, ${failed} failed`);

@@ -1,5 +1,5 @@
 import { createRNG } from '../../../core/rng.js';
-import { WAVELENGTH_SPECTRUMS } from '../data/spectrums.js';
+import { getWavelengthSpectrums } from '../data/spectrums.js';
 
 export const WL_PHASES = {
   PSYCHIC_CLUE: 'PSYCHIC_CLUE',
@@ -12,6 +12,7 @@ export const WL_PHASES = {
 export function createWavelengthState({
   players,
   mode = null, // 'TEAM' | 'COOP'
+  wordLanguage = 'en', // 'en' | 'ro'
   maxRounds = 7,
   targetScore = 10,
   seed = null,
@@ -20,8 +21,9 @@ export function createWavelengthState({
   const rng = createRNG(actualSeed);
   const clamped = players.slice(0, 12);
   const chosenMode = mode || (clamped.length >= 4 ? 'TEAM' : 'COOP');
+  const lang = wordLanguage === 'ro' ? 'ro' : 'en';
 
-  const deck = WAVELENGTH_SPECTRUMS.map((pair, i) => ({ id: i, left: pair[0], right: pair[1] }));
+  const deck = getWavelengthSpectrums(lang).map((pair, i) => ({ id: i, left: pair[0], right: pair[1] }));
   rng.shuffle(deck);
 
   const mappedPlayers = clamped.map((p, idx) => ({
@@ -38,6 +40,7 @@ export function createWavelengthState({
     seed: actualSeed,
     rngState: rng.getState(),
     mode: chosenMode,
+    wordLanguage: lang,
     maxRounds: Number(maxRounds) || 7,
     targetScore: Number(targetScore) || 10,
     round: 1,
@@ -89,7 +92,7 @@ function pickPsychicForTeam(state, teamIdx) {
 function drawSpectrum(state) {
   if (state.deck.length === 0) {
     const rng = createRNG(state.rngState);
-    state.deck = WAVELENGTH_SPECTRUMS.map((pair, i) => ({ id: i, left: pair[0], right: pair[1] }));
+    state.deck = getWavelengthSpectrums(state.wordLanguage).map((pair, i) => ({ id: i, left: pair[0], right: pair[1] }));
     rng.shuffle(state.deck);
     state.rngState = rng.getState();
   }

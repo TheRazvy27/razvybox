@@ -1,5 +1,6 @@
 import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from './core/ascii-atlas.js';
-import { GAME_CATALOG, getGameById } from './core/game-catalog.js';
+import { GAME_CATALOG, getGameById, getLocalizedGame } from './core/game-catalog.js';
+import { getLang, onLangChange, t, toggleLang } from './core/i18n.js';
 import { AzulUI } from './games/azul/render/ui.js';
 import { CarcassonneUI } from './games/carcassonne/render/ui.js';
 import { CartographersUI } from './games/cartographers/render/ui.js';
@@ -94,11 +95,12 @@ function startEmblemAnimation() {
         `<span style="color:#94a3b8">  [MOSAIC WALL ${spark}] </span>\n` +
         `<span style="color:#38bdf8">  ■ ◆ ● ▲ ■       </span>`
     );
+    const bubble = frame % 2 === 0 ? 'o °' : '° o';
     setEl(
       'hub-art-deepsea',
-      `<span style="color:#38bdf8">  ~ O2: ${frame % 2 === 0 ? '25' : '24'} ~  ${spark}  </span>\n` +
-        `<span style="color:#facc15">   &lt;(SUB)===[==]  </span>\n` +
-        `<span style="color:#2dd4bf">  ▲ ◆ ■ [TREASURE]</span>`
+      `<span style="color:#38bdf8">  ~ O₂:25 ~  ${bubble}  </span>\n` +
+        `<span style="color:#facc15">  &lt;=[SUB]==[==]  ${spark}  </span>\n` +
+        `<span style="color:#2dd4bf">  ▲ </span><span style="color:#38bdf8">■ </span><span style="color:#facc15">⬟ </span><span style="color:#ff4d6d">⬢ [ABYSS]</span>`
     );
     setEl(
       'hub-art-wavelength',
@@ -126,14 +128,14 @@ function startEmblemAnimation() {
     );
     setEl(
       'hub-art-splendor',
-      `<span style="color:#4ade80"> ◆</span><span style="color:#38bdf8">◆</span><span style="color:#ef4444">◆</span><span style="color:#f8fafc">◆</span><span style="color:#a78bfa">◆ </span><span style="color:#facc15">[GOLD:${spark}]</span>\n` +
-        `<span style="color:#94a3b8">  TIER III -> 15 PTS </span>\n` +
-        `<span style="color:#f472b6">  [NOBLE VISIT +3VP] </span>`
+      `<span style="color:#ff4d6d">  /✦\\</span><span style="color:#4ade80">/✦\\</span><span style="color:#38bdf8">/✦\\</span><span style="color:#facc15"> [GOLD:${spark}]</span>\n` +
+        `<span style="color:#ff4d6d">  \\◆/</span><span style="color:#4ade80">\\◆/</span><span style="color:#38bdf8">\\◆/</span><span style="color:#a78bfa">  ◆ONYX◆ </span>\n` +
+        `<span style="color:#f472b6">  [NOBLE +3VP] -> 15</span>`
     );
     setEl(
       'hub-art-cartographers',
-      `<span style="color:#a78bfa">  [11×11 KINGDOM ${spark}] </span>\n` +
-        `<span style="color:#4ade80">  ♣♣♣ </span><span style="color:#facc15">▲▲ </span><span style="color:#38bdf8">~~~ </span><span style="color:#ef4444">⌂⌂⌂   </span>\n` +
+      `<span style="color:#94a3b8">  /\\  </span><span style="color:#4ade80">♣♣♣ </span><span style="color:#38bdf8">~~~ </span><span style="color:#facc15">[11×11]</span>\n` +
+        `<span style="color:#4ade80">  ♣♣  </span><span style="color:#fb923c">H=H </span><span style="color:#facc15">w"w  </span><span style="color:#a78bfa">${spark} MAP </span>\n` +
         `<span style="color:#94a3b8">  SPRING · DECREE A/B</span>`
     );
     frame++;
@@ -219,37 +221,70 @@ async function joinCodeFromHub(code, name, reconnectToken = null) {
   launchGame(gameId, mp, data.lobby);
 }
 
+function updateHubLangUI() {
+  const lang = getLang();
+  const btn = document.getElementById('hub-toggle-lang');
+  if (btn) {
+    btn.textContent = lang === 'ro' ? 'RO | en' : 'EN | ro';
+    btn.classList.toggle('active', lang === 'ro');
+  }
+  const gameLangBtn = document.getElementById('btn-toggle-lang');
+  if (gameLangBtn) {
+    gameLangBtn.textContent = lang === 'ro' ? 'RO | en' : 'EN | ro';
+    gameLangBtn.classList.toggle('active', lang === 'ro');
+  }
+
+  const sub = document.getElementById('hub-subtitle');
+  if (sub) sub.textContent = t('hub_subtitle');
+  const jt = document.getElementById('hub-join-title');
+  if (jt) jt.textContent = t('join_bar_title');
+  const jc = document.getElementById('hub-join-code');
+  if (jc) jc.placeholder = t('room_code_ph');
+  const jn = document.getElementById('hub-join-name');
+  if (jn) jn.placeholder = t('your_name_ph');
+  const jb = document.getElementById('hub-join-btn');
+  if (jb) jb.textContent = t('btn_join_room');
+
+  const playableCount = GAME_CATALOG.filter((g) => g.status === 'playable').length;
+  const ph = document.getElementById('hub-playable-hdr');
+  if (ph) ph.textContent = t('playable_now', { n: playableCount });
+}
+
 function renderHubCatalog() {
   const playableEl = document.getElementById('hub-cards');
   const soonEl = document.getElementById('hub-coming-soon');
   if (!playableEl || !soonEl) return;
 
+  const lang = getLang();
   playableEl.innerHTML = '';
   soonEl.innerHTML = '';
 
-  for (const g of GAME_CATALOG) {
+  for (const rawGame of GAME_CATALOG) {
+    const g = getLocalizedGame(rawGame, lang);
     const isPlayable = g.status === 'playable';
     const card = document.createElement('div');
     card.className = `hub-card panel${isPlayable ? '' : ' hub-card-soon'}`;
     card.dataset.game = g.id;
 
+    const compLabel = t(`comp_${g.complexity}`, {}, lang);
+
     card.innerHTML = `
       <pre id="${g.artId}" class="hub-emblem"></pre>
       <div class="hub-card-top">
         <h3 style="color:${g.accentColor};">${g.title}</h3>
-        <span class="hub-status-pill ${isPlayable ? 'playable' : 'soon'}">${isPlayable ? 'PLAYABLE' : 'COMING SOON'}</span>
+        <span class="hub-status-pill ${isPlayable ? 'playable' : 'soon'}">${isPlayable ? t('status_playable', {}, lang) : t('status_soon', {}, lang)}</span>
       </div>
       <div class="hub-pills-row">
-        <span class="hub-pill">👥 ${g.players}</span>
-        <span class="hub-pill">⏱ ${g.duration}</span>
-        <span class="hub-pill">◆ ${g.complexity}</span>
+        <span class="hub-pill" title="${t('lbl_players', {}, lang)}">👥 ${g.players}</span>
+        <span class="hub-pill" title="${t('lbl_duration', {}, lang)}">⏱ ${g.duration}</span>
+        <span class="hub-pill" title="${t('lbl_complexity', {}, lang)}">◆ ${compLabel}</span>
       </div>
       <p class="hub-desc">${g.shortDescription}</p>
       <div class="hub-card-actions">
         ${isPlayable
-          ? `<button id="${g.pickId}" class="btn btn-primary hub-play-btn">▶ PLAY</button>`
-          : `<button class="btn hub-play-btn" disabled>COMING SOON</button>`}
-        <button class="btn hub-guide-btn" data-guide="${g.id}" title="How to Play ${g.title}">?</button>
+          ? `<button id="${g.pickId}" class="btn btn-primary hub-play-btn">${t('btn_play', {}, lang)}</button>`
+          : `<button class="btn hub-play-btn" disabled>${t('status_soon', {}, lang)}</button>`}
+        <button class="btn hub-guide-btn" data-guide="${g.id}" title="${g.title}">?</button>
       </div>
     `;
 
@@ -270,23 +305,27 @@ function closeGuideModal() {
   if (modal) {
     modal.style.display = 'none';
     modal.innerHTML = '';
+    delete modal.dataset.gameId;
   }
 }
 
 function openGuideModal(gameId) {
-  const g = getGameById(gameId);
+  const lang = getLang();
+  const g = getLocalizedGame(getGameById(gameId), lang);
   const modal = document.getElementById('hub-guide-modal');
   if (!g || !modal) return;
 
   const artEl = document.getElementById(g.artId);
   const artHtml = artEl ? artEl.innerHTML : '';
   const isPlayable = g.status === 'playable';
+  const compLabel = t(`comp_${g.complexity}`, {}, lang);
+  modal.dataset.gameId = gameId;
 
   modal.innerHTML = `
     <div class="hub-guide-dialog panel">
       <div class="hub-guide-hdr">
         <div>
-          <span class="hub-status-pill ${isPlayable ? 'playable' : 'soon'}" style="margin-right:8px;">${isPlayable ? 'PLAYABLE' : 'COMING SOON'}</span>
+          <span class="hub-status-pill ${isPlayable ? 'playable' : 'soon'}" style="margin-right:8px;">${isPlayable ? t('status_playable', {}, lang) : t('status_soon', {}, lang)}</span>
           <strong style="color:${g.accentColor};font-size:18px;">${g.title}</strong>
           <span style="color:var(--text-dim);font-size:12px;margin-left:8px;">${g.category}</span>
         </div>
@@ -298,24 +337,24 @@ function openGuideModal(gameId) {
       <div class="hub-pills-row" style="justify-content:center;margin-bottom:12px;">
         <span class="hub-pill">👥 ${g.players}</span>
         <span class="hub-pill">⏱ ${g.duration}</span>
-        <span class="hub-pill">◆ ${g.complexity}</span>
+        <span class="hub-pill">◆ ${compLabel}</span>
         <span class="hub-pill">★ ${g.vibe}</span>
       </div>
 
       <div class="hub-guide-section">
-        <div class="panel-title">OVERVIEW</div>
+        <div class="panel-title">${t('modal_overview', {}, lang)}</div>
         <p>${g.guide.overview}</p>
       </div>
 
       <div class="hub-guide-section">
-        <div class="panel-title">HOW A TURN WORKS</div>
+        <div class="panel-title">${t('modal_how_to_play', {}, lang)}</div>
         <ul class="hub-guide-list">
           ${g.guide.howToPlay.map((step) => `<li>${step}</li>`).join('')}
         </ul>
       </div>
 
       <div class="hub-guide-section">
-        <div class="panel-title">QUICK TIPS</div>
+        <div class="panel-title">${t('modal_tips', {}, lang)}</div>
         <ul class="hub-guide-list">
           ${g.guide.proTips.map((tip) => `<li>${tip}</li>`).join('')}
         </ul>
@@ -323,15 +362,15 @@ function openGuideModal(gameId) {
 
       ${g.guide.expansionsOrModes ? `
         <div class="hub-guide-section">
-          <div class="panel-title">MODES & EXPANSIONS</div>
+          <div class="panel-title">${t('modal_modes', {}, lang)}</div>
           <p style="color:var(--text-dim);font-size:12px;">${g.guide.expansionsOrModes}</p>
         </div>
       ` : ''}
 
       <div class="hub-guide-footer">
-        <button id="hub-guide-close-bottom" class="btn">Close</button>
+        <button id="hub-guide-close-bottom" class="btn">${t('btn_close', {}, lang)}</button>
         ${isPlayable
-          ? `<button id="hub-guide-launch" class="btn btn-primary">▶ LAUNCH ${g.title}</button>`
+          ? `<button id="hub-guide-launch" class="btn btn-primary">${t('btn_launch', { title: g.title }, lang)}</button>`
           : ''}
       </div>
     </div>
@@ -358,6 +397,23 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('DOMContentLoaded', async () => {
   renderHubCatalog();
+  updateHubLangUI();
+  onLangChange(() => {
+    updateHubLangUI();
+    renderHubCatalog();
+    if (document.getElementById('hub-screen')?.style.display !== 'none') {
+      startEmblemAnimation();
+    }
+    const modal = document.getElementById('hub-guide-modal');
+    if (modal && modal.style.display === 'flex' && modal.dataset.gameId) {
+      openGuideModal(modal.dataset.gameId);
+    }
+  });
+  const hubLangBtn = document.getElementById('hub-toggle-lang');
+  if (hubLangBtn) hubLangBtn.addEventListener('click', () => toggleLang());
+  const gameLangBtn = document.getElementById('btn-toggle-lang');
+  if (gameLangBtn) gameLangBtn.addEventListener('click', () => toggleLang());
+
   onGfxQualityChange(() => updateHubGfxButton());
   const hubGfx = document.getElementById('hub-toggle-gfx');
   if (hubGfx) {

@@ -1,5 +1,6 @@
 import { isUltraQuality, onGfxQualityChange, toggleGfxQuality } from '../../../core/ascii-atlas.js';
 import { playTurnChime } from '../../../core/audio.js';
+import { getLang, onLangChange, t, toggleLang } from '../../../core/i18n.js';
 import {
   createColorSwatchPicker,
   getNextAvailableColorIndex,
@@ -25,6 +26,7 @@ export class WavelengthUI {
     this.onBackToHub = opts.onBackToHub || null;
     this.mode = opts.prejoinedLobby ? 'lobby' : 'local';
     this.gameMode = 'COOP'; // 'TEAM' | 'COOP'
+    this.wordLanguage = getLang();
     this.privacyCurtain = true;
     this.seed = '';
     this.glow = true;
@@ -52,6 +54,11 @@ export class WavelengthUI {
         if (btn) btn.textContent = isUltraQuality() ? '2×' : '1×';
         this.renderGame();
       }
+    });
+    this._unsubLang = onLangChange(() => {
+      if (this.mode === 'local') this.renderSetup();
+      else if (this.mode === 'lobby' && this.mp.lobby) this.renderLobby(this.mp.lobby);
+      else if (this.mode === 'game' && this.state) this.renderGame();
     });
 
     this.mp = opts.mpClient || new MultiplayerClient({});
@@ -96,6 +103,7 @@ export class WavelengthUI {
   destroy() {
     if (this.botTimer) clearTimeout(this.botTimer);
     if (this._unsubGfx) this._unsubGfx();
+    if (this._unsubLang) this._unsubLang();
     this.mp.stopPolling();
     this.root.innerHTML = '';
   }
@@ -126,7 +134,7 @@ export class WavelengthUI {
       <div class="setup-screen">
         <div class="setup-container">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <button id="wl-back-hub" class="btn btn-sm">← Back to Gamebox Hub</button>
+            <button id="wl-back-hub" class="btn btn-sm">${t('back_hub')}</button>
             <span style="color:#f472b6;font-weight:bold;">WAVELENGTH ASCII</span>
           </div>
           <header class="setup-header">
@@ -141,8 +149,8 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
           </header>
 
           <div class="mode-switcher">
-            <button id="wl-mode-local" class="btn btn-mode active">Local Game</button>
-            <button id="wl-mode-host" class="btn btn-mode">Host Multiplayer Room</button>
+            <button id="wl-mode-local" class="btn btn-mode active">${t('local_game')}</button>
+            <button id="wl-mode-host" class="btn btn-mode">${t('host_room')}</button>
           </div>
 
           <div class="setup-grid">
@@ -158,6 +166,13 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
                 <select id="wl-game-mode">
                   <option value="COOP" ${this.gameMode === 'COOP' ? 'selected' : ''}>Co-op High Score (7 Rounds)</option>
                   <option value="TEAM" ${this.gameMode === 'TEAM' ? 'selected' : ''}>Team Battle (First to 10 pts)</option>
+                </select>
+              </div>
+              <div class="option-row" style="margin-bottom:10px;">
+                <label>${t('word_lang_label')}</label>
+                <select id="wl-word-lang">
+                  <option value="en" ${this.wordLanguage === 'en' ? 'selected' : ''}>${t('word_lang_en')}</option>
+                  <option value="ro" ${this.wordLanguage === 'ro' ? 'selected' : ''}>${t('word_lang_ro')}</option>
                 </select>
               </div>
               <label class="expansion-item" style="margin-bottom:10px;cursor:pointer;">
@@ -186,6 +201,9 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
     this.root.querySelector('#wl-game-mode').onchange = (e) => {
       this.gameMode = e.target.value;
       this.renderSetup();
+    };
+    this.root.querySelector('#wl-word-lang').onchange = (e) => {
+      this.wordLanguage = e.target.value === 'ro' ? 'ro' : 'en';
     };
     this.root.querySelector('#wl-curtain-toggle').onchange = (e) => {
       this.privacyCurtain = e.target.checked;
@@ -285,19 +303,20 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
     const inviteUrl = this.mp.getInviteUrl(false);
     const cfg = lobby.config || {};
     const wlMode = cfg.mode || (lobby.seats.length >= 4 ? 'TEAM' : 'COOP');
+    const wlWordLang = cfg.wordLanguage || this.wordLanguage || 'en';
 
     this.root.innerHTML = `
       <div class="setup-screen">
         <div class="setup-container">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <button id="wl-leave-lobby" class="btn btn-sm">← Leave Room</button>
+            <button id="wl-leave-lobby" class="btn btn-sm">← ${t('leave_room')}</button>
             <span style="color:#f472b6;font-weight:bold;">WAVELENGTH LOBBY · ${lobby.roomCode}</span>
           </div>
           <div class="panel" style="margin-bottom:12px;">
             <div class="panel-title">ROOM CODE: <span style="color:var(--gold);">${lobby.roomCode}</span></div>
             <div class="invite-row">
               <input id="wl-invite-url" type="text" readonly value="${inviteUrl}" />
-              <button id="wl-copy-invite" class="btn btn-sm btn-primary">Copy Invite Link</button>
+              <button id="wl-copy-invite" class="btn btn-sm btn-primary">${t('copy_invite')}</button>
             </div>
           </div>
           <div class="setup-grid">
@@ -312,12 +331,17 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
                 <option value="COOP" ${wlMode === 'COOP' ? 'selected' : ''}>Co-op High Score (7 Rounds)</option>
                 <option value="TEAM" ${wlMode === 'TEAM' ? 'selected' : ''}>Team Battle (First to 10)</option>
               </select>
+              <div class="panel-title" style="margin-top:12px;">${t('wl_word_lang')}</div>
+              <select id="wl-lobby-word-lang" ${!isHost ? 'disabled' : ''}>
+                <option value="en" ${wlWordLang === 'en' ? 'selected' : ''}>English (EN)</option>
+                <option value="ro" ${wlWordLang === 'ro' ? 'selected' : ''}>Română (RO)</option>
+              </select>
             </div>
           </div>
           <div class="setup-actions">
             ${isHost
-              ? `<button id="wl-lobby-start" class="btn btn-primary btn-lg" ${lobby.seats.length < 2 ? 'disabled' : ''}>▶ CALIBRATE RADAR</button>`
-              : `<div class="subtitle">Waiting for Host to start the match...</div>`}
+              ? `<button id="wl-lobby-start" class="btn btn-primary btn-lg" ${lobby.seats.length < 2 ? 'disabled' : ''}>▶ ${t('start_match')}</button>`
+              : `<div class="subtitle">${t('waiting_host')}</div>`}
           </div>
         </div>
       </div>
@@ -336,6 +360,10 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
       this.root.querySelector('#wl-lobby-mode').onchange = (e) => {
         this.mp.updateLobby({ config: { ...cfg, mode: e.target.value } });
       };
+      this.root.querySelector('#wl-lobby-word-lang').onchange = (e) => {
+        this.wordLanguage = e.target.value === 'ro' ? 'ro' : 'en';
+        this.mp.updateLobby({ config: { ...cfg, wordLanguage: this.wordLanguage } });
+      };
       const addBotBtn = this.root.querySelector('#wl-lobby-add-bot');
       if (addBotBtn) addBotBtn.onclick = () => this.mp.updateLobby({ addBot: true });
       this.root.querySelector('#wl-lobby-start').onclick = async () => {
@@ -349,7 +377,7 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
             team: idx % 2,
           };
         });
-        this.state = createWavelengthState({ players, mode: wlMode });
+        this.state = createWavelengthState({ players, mode: wlMode, wordLanguage: wlWordLang });
         this.mode = 'game';
         await this.mp.startMatch(sanitizeWavelengthStateForNetwork(this.state));
         this.renderGame();
@@ -397,6 +425,7 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
     this.state = createWavelengthState({
       players,
       mode: this.gameMode,
+      wordLanguage: this.wordLanguage,
       seed: Number.isFinite(seedNum) ? seedNum : null,
     });
     this.mode = 'game';
@@ -471,9 +500,10 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
             ${this.isMultiplayer ? `<span id="wl-conn-pill" class="conn-pill">Connected</span>` : ''}
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
+            <button id="wl-lang" class="btn btn-sm">${getLang() === 'ro' ? 'RO | en' : 'EN | ro'}</button>
             <button id="wl-gfx" class="btn btn-sm">${isUltraQuality() ? '2×' : '1×'}</button>
             <button id="wl-glow" class="btn btn-sm ${this.glow ? 'active' : ''}">Glow</button>
-            <button id="wl-hub" class="btn btn-sm">Hub</button>
+            <button id="wl-hub" class="btn btn-sm">${t('back_hub')}</button>
           </div>
         </header>
 
@@ -520,6 +550,7 @@ __        ___ __     _______ _     _____ _   _  ____ _____ _   _
       </div>
     `;
 
+    this.root.querySelector('#wl-lang').onclick = () => toggleLang();
     this.root.querySelector('#wl-gfx').onclick = () => toggleGfxQuality();
     this.root.querySelector('#wl-glow').onclick = () => {
       this.glow = !this.glow;

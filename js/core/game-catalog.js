@@ -198,7 +198,7 @@ export const GAME_CATALOG = [
   {
     id: 'deepsea',
     pickId: 'hub-pick-dsa',
-    artId: 'hub-art-dsa',
+    artId: 'hub-art-deepsea',
     title: 'DEEP SEA ADVENTURE',
     status: 'playable',
     category: 'Push-Your-Luck',
@@ -415,4 +415,328 @@ export const GAME_CATALOG = [
 
 export function getGameById(id) {
   return GAME_CATALOG.find((g) => g.id === id) || null;
+}
+
+export const RO_GAME_OVERLAYS = {
+  carcassonne: {
+    title: 'CARCASSONNE',
+    category: 'Strategie cu Piese',
+    vibe: 'Tactică Spațială',
+    shortDescription:
+      'Extrage și plasează piese de teren medieval pentru a construi cetăți întinse, drumuri șerpuite și mănăstiri liniștite. Revendică zonele cu supușii tăi și acumulează puncte înainte ca rivalii să-ți fure câmpiile.',
+    guide: {
+      overview:
+        'Jucătorii extrag pe rând câte o piesă de teren și o conectează la peisajul comun. Plasează supuși (meeples) pe cetăți, drumuri, mănăstiri sau câmpii pentru a puncta la finalizarea construcțiilor sau la sfârșitul meciului.',
+      howToPlay: [
+        'Extrage 1 piesă și rotește-o [R] până când marginile (cetate, drum, câmp, râu) se potrivesc cu piesele vecine.',
+        'Plasează piesa pe orice slot evidențiat cu cyan pe tablă.',
+        'Opțional, așază 1 supus (sau figurină specială: Stareț, Supus Mare, Primar, Căruță sau Hambar) pe o zonă de pe acea piesă.',
+        'Orice Cetate, Drum sau Mănăstire completată punctează imediat și își eliberează supușii.',
+        'Când teancul de piese se termină, construcțiile neterminate și Țăranii punctează pentru a desemna câștigătorul.',
+      ],
+      proTips: [
+        'Țăranii rămân pe câmpii până la final și aduc 3 puncte per cetate completată adiacentă — împarte sau fură câmpiile mari cu grijă!',
+        'Folosește piesa de rezervă Abație (când extensia Abbey & Mayor este activă) pentru a astupa goluri de 4 laturi și a închide cetăți dificile.',
+      ],
+      expansionsOrModes:
+        'Include Jocul de Bază (72 piese), Starețul & Grădinile, Râul (12), Hanuri & Catedrale (18, deblochează al 6-lea jucător), Negustori & Constructori (24), Prințesa & Dragonul (30), Turnul (18), Abația & Primarul (12) și Aniversarea de 20 de Ani (15).',
+    },
+  },
+  saboteur: {
+    title: 'SABOTEUR',
+    category: 'Roluri Ascunse în Mină',
+    vibe: 'Deducție Socială',
+    shortDescription:
+      'Sapă o mină ramificată spre trei cărți de comoară ascunse, în timp ce Sabotorii secreți încearcă să-ți strice uneltele și să te rătăcească. Supraviețuiește trei runde de suspiciune și lăcomie pentru a strânge cel mai mult aur.',
+    guide: {
+      overview:
+        'În fiecare rundă, jucătorii primesc roluri secrete — Căutători de Aur (sau echipele Albastru/Verde în Saboteur 2) vs. Sabotori. Căutătorii trebuie să lege un tunel neîntrerupt de la Scară până la Seiful cu Aur înainte să se termine pachetul.',
+      howToPlay: [
+        'În tura ta, joacă 1 Carte de Tunel pentru a extinde mina (apasă [R] pentru a roti 180°), SAU joacă 1 Carte de Acțiune, SAU decartează 1 carte (1–3 în S2) pentru a trage alta.',
+        'Folosește Harta pentru a privi în secret un Seif ascuns, sau Surparea pentru a distruge un tunel de pe tablă.',
+        'Strică Lampa, Târnăcopul sau Vagonetul rivalilor pentru a-i bloca — sau repară unealta unui coleg.',
+        'Dacă Căutătorii ajung la Aur, aleg pepite; dacă pachetul se termină înainte, Sabotorii câștigă runda!',
+      ],
+      proTips: [
+        'Nu-ți dezvălui rolul de Sabotor prea devreme — o Surpare sau o fundătură plasată la momentul potrivit lângă seifuri este devastatoare.',
+        'În Saboteur 2, fii atent la Ușile Albastre/Verzi care blochează echipa adversă și la Profitori/Geologi.',
+      ],
+      expansionsOrModes:
+        'Include Saboteur de Bază (3–10j, 110 cărți) și extensia completă Saboteur 2 (2–12j, +50 cărți, Poduri, Scări, Uși, Cristale, Furt și Capcană).',
+    },
+  },
+  loveletter: {
+    title: 'LOVE LETTER',
+    category: 'Deducție & Cărți',
+    vibe: 'Joc Rapid de Minte',
+    shortDescription:
+      'Păstrează o singură carte secretă în mână și elimină-ți rivalii prin deducție ascuțită și cacealmaje curajoase. Ghicește cărțile adversarilor cu Garda sau compară rangurile cu Baronul pentru a câștiga favoarea Prințesei.',
+    guide: {
+      overview:
+        'Un pachet mic de 16 (sau 21) personaje regale decide cine își livrează scrisoarea Prințesei. Rămâi ultimul în rundă — sau deține cartea cu valoarea cea mai mare la finalul pachetului — pentru a câștiga un Jeton de Favoare.',
+      howToPlay: [
+        'Începe fiecare rundă cu 1 carte secretă în mână (și 1 carte arsă pusă deoparte cu fața în jos).',
+        'În tura ta, trage 1 carte (vei avea 2) și joacă 1 carte cu fața în sus, aplicându-i efectul.',
+        'Regula Contesei: Dacă ai Contesa împreună cu Regele sau Prințul, TREBUIE să joci Contesa.',
+        'Camerista te protejează până la tura următoare; decartarea Prințesei te elimină imediat din rundă.',
+        'Primul jucător care atinge numărul țintă de Jetoane de Favoare (3–6) câștigă meciul.',
+      ],
+      proTips: [
+        'Folosește Contorul de Cărți din bara laterală pentru a vedea câte Gărzi, Prinți sau Prințesa au mai rămas!',
+        'În ediția cu 21 de cărți, un Spion (0) jucat îți poate aduce +1 Jeton bonus la finalul rundei.',
+      ],
+      expansionsOrModes:
+        'Comută între Ediția Clasică cu 16 Cărți (2–4j) și Ediția Extinsă cu 21 de Cărți (2–6j cu Spion și Cancelar).',
+    },
+  },
+  skull: {
+    title: 'SKULL',
+    category: 'Cacealma Pură',
+    vibe: 'Bluff Tensionat',
+    shortDescription:
+      'Cel mai pur joc de bluff creat vreodată: așază discuri cu Flori și Cranii cu fața în jos, apoi provoacă masa la câte Flori poți întoarce. Întoarce un singur Craniu și pierzi un disc pentru totdeauna.',
+    guide: {
+      overview:
+        'Fiecare jucător începe cu 3 Flori și 1 Craniu. Construiește teancuri, licitează și dovedește-ți sângele rece — reușește 2 provocări (sau rămâi ultimul cu discuri) pentru a câștiga.',
+      howToPlay: [
+        'Faza de Deschidere: Toți jucătorii plasează simultan 1 disc cu fața în jos pe suportul lor.',
+        'În tura ta, fie mai adaugi 1 disc din mână pe teanc, fie deschizi licitația (de la 1 până la totalul discurilor de pe masă).',
+        'După ce începe licitația, jucătorii pot doar să Crească suma sau să zică Pas până rămâne un singur licitator.',
+        'Provocatorul TREBUIE să-și întoarcă mai întâi toate propriile discuri, apoi pe ale adversarilor până atinge suma.',
+        'Numai Flori = +1 Punct; dacă lovești un Craniu = pierzi permanent 1 disc!',
+      ],
+      proTips: [
+        'Așteaptă cu Craniul până când ceilalți devin prea încrezători — să atragi un rival într-o licitație de 4+ este fatal pentru el.',
+        'Nu uita: îți întorci întotdeauna propriul teanc primul, așa că nu supralicita dacă ai Craniul îngropat acolo!',
+      ],
+      expansionsOrModes:
+        'Reguli clasice 3–6 jucători cu Cortină de Confidențialitate Hotseat și izolare strictă pe scaun în multiplayer.',
+    },
+  },
+  coup: {
+    title: 'COUP',
+    category: 'Bluff în Timp Real',
+    vibe: 'Cacealma Nemiloasă',
+    shortDescription:
+      'Revendică orice rol de Influență dorești — Duce, Asasin, Căpitan, Ambasador sau Contesă — cât timp nimeni nu-ți contestă cacealmaua. Supraviețuiește ferestrelor cronometrate de Provocare și Blocare.',
+    guide: {
+      overview:
+        'Fiecare jucător are 2 cărți de Influență ascunse și 2 monede. Execută acțiuni generale sau pretinde puteri ale personajelor; orice adversar te poate contesta sau bloca în ferestre cronometrate.',
+      howToPlay: [
+        'În tura ta, alege Venit (+1m), Ajutor Extern (+2m, blocabil de Duce), Lovitură de Stat (7m, de neblocat) sau pretinde un Rol.',
+        'Acțiunile de Rol (Taxă, Asasinat, Furt, Schimb) deschid o fereastră live de PROVOCARE.',
+        'Dacă ești provocat: arată că ai rolul (îl amesteci în pachet și tragi altul, provocatorul pierde 1 Influență) sau ești prins mințind (pierzi 1 Influență).',
+        'Acțiunile țintite deschid o fereastră de BLOCARE — iar blocările pot fi și ele provocate!',
+        'Începi tura cu 10+ monede? Ești OBLIGAT să dai Lovitură de Stat. Ultimul cu Influență ascunsă câștigă.',
+      ],
+      proTips: [
+        'Urmărește cărțile dezvăluite — dacă 3 Duci sunt deja morți pe masă, nimeni nu mai poate pretinde Ducele!',
+        'Să blufezi Contesa când ești Asasinat pe ultima Influență merită aproape mereu riscul.',
+      ],
+      expansionsOrModes:
+        'Temporizator configurabil în Lobby/Setup: 5s Rapid, 8s Standard, 12s Relaxat sau Fără Timer.',
+    },
+  },
+  azul: {
+    title: 'AZUL',
+    category: 'Mozaic & Strategie',
+    vibe: 'Tactică Relaxată',
+    shortDescription:
+      'Alege plăcuțe strălucitoare de mozaic ASCII din Fabricile circulare pentru a-ți umple Liniile de Model și a decora peretele palatului 5×5. Creează lanțuri orizontale și verticale evitând penalizările de pe Podea.',
+    guide: {
+      overview:
+        'Jucătorii aleg seturi de o singură culoare din Fabrici sau din Centru și le așază pe Liniile de Model pentru a puncta lanțuri conectate pe Perete. Când cineva completează un rând întreg de 5, bonusurile finale decid câștigătorul.',
+      howToPlay: [
+        'Ia toate plăcuțele de O CULOARE dintr-o Fabrică (restul merg în Centru) SAU din Centru.',
+        'Așază-le pe o Linie de Model legală (aceeași culoare, neplină și culoarea încă lipsă pe acel rând de Perete) sau pe Podea.',
+        'Surplusul cade pe Podea (-1 până la -3 pct). Primul care ia din Centru primește Jetonul 1ST.',
+        'Când Fabricile și Centrul se golesc, liniile pline mută 1 plăcuță pe Perete și punctează lanțurile orizontale + verticale.',
+        'Meciul se încheie după runda în care cineva termină un rând de 5 (+2/rând, +7/coloană, +10/toate 5 dintr-o culoare).',
+      ],
+      proTips: [
+        'O plăcuță care leagă ATÂT un lanț orizontal cât și unul vertical punctează ambele lanțuri simultan!',
+        'Urmărește tablele adversarilor — să-i forțezi să ia plăcuțe nedorite pe Podea le poate ruina scorul.',
+      ],
+      expansionsOrModes:
+        'Ciclu complet de 100 de plăcuțe Sac & Capac, modele geometrice distincte pentru daltonici și previzualizare de surplus.',
+    },
+  },
+  deepsea: {
+    title: 'DEEP SEA ADVENTURE',
+    category: 'Forțează-ți Norocul',
+    vibe: 'Panică Lacomă',
+    shortDescription:
+      'Coboară din submarinul comun într-o fosă bioluminescentă unde fiecare comoară cărată consumă din singurul rezervor de 25 Oxigen al grupului. Întoarce-te la timp — sau îneacă-te și scufundă-ți prada.',
+    guide: {
+      overview:
+        'Pe parcursul a 3 runde, scafandrii coboară pe o potecă de 32 de ruine cu valori ascunse. Fiecare comoară cărată consumă 1 O₂ pe tură și îți încetinește zarurile — doar cine ajunge înapoi în Submarin își pune punctele la adăpost.',
+      howToPlay: [
+        'Pasul 1: Scade numărul de comori cărate din rezervorul comun de 25 O₂ (dacă O₂ ajunge la 0, îți termini tura, apoi runda se încheie!).',
+        'Pasul 2: Dacă cobori în afara Submarinului, poți alege să te întorci permanent ÎN SUS spre suprafață.',
+        'Pasul 3: Aruncă 2 zaruri speciale (2–6) minus numărul de comori cărate, sărind peste spațiile ocupate de alți scafandri.',
+        'Pasul 4: Ridică relicva de sub tine (lăsând un spațiu Gol) SAU lasă jos o comoară pe un spațiu Gol.',
+        'Comorile celor înecați se adună în pachete de câte 3 la fund; spațiile Goale se comprimă între runde.',
+      ],
+      proTips: [
+        'Să cari 3+ comori îți taie dramatic viteza — ia relicve de nivel mare sau întoarce-te devreme!',
+        'Dacă O₂ e critic, lasă jos o comoară de Nivel 1 pe un spațiu Gol ca să câștigi +1 mișcare spre Submarin.',
+      ],
+      expansionsOrModes:
+        'Expediție completă de 3 runde cu 4 niveluri de adâncime, sărituri peste scafandri și pachete de înecați.',
+    },
+  },
+  wavelength: {
+    title: 'WAVELENGTH',
+    category: 'Joc de Petrecere',
+    vibe: 'Dezbateri & Vibe',
+    shortDescription:
+      'Un Clarvăzător dă un singur indiciu pe un spectru nebun precum Rece ↔ Fierbinte sau Subestimat ↔ Supraestimat. Restul echipei dezbate aprins unde să fixeze acul radarului neon.',
+    guide: {
+      overview:
+        'Un joc social de citit gândurile. În fiecare rundă, o zonă țintă secretă se află undeva pe un spectru 0–100%, iar doar Clarvăzătorul știe poziția exactă.',
+      howToPlay: [
+        'Extrage un spectru binar (ex: "Moale ↔ Tare" sau "Film Prost ↔ Capodoperă").',
+        'Clarvăzătorul vede în secret zona țintă și dă UN indiciu potrivit acelei poziții.',
+        'Echipa discută indiciul și trage acul radarului ASCII pentru a bloca răspunsul.',
+        'Dezvăluie ținta! Primești 4 pct în centru, 3 sau 2 pct pe zonele adiacente.',
+      ],
+      proTips: [
+        'Gândește-te cum interpretează grupul tău de prieteni cuvintele — contextul bate dicționarul!',
+        'Evită indiciile de 50% dacă nu vrei ca echipa să se certe la nesfârșit.',
+      ],
+      expansionsOrModes:
+        'Include Mod Echipe (primul la 10 pct cu regulă de recuperare + vot Stânga/Dreapta) și Mod Co-op (7 runde). Suportă EN/RO sincronizat!',
+    },
+  },
+  incangold: {
+    title: 'INCAN GOLD',
+    category: 'Push-Your-Luck Simultan',
+    vibe: 'Lăcomie în Templu',
+    shortDescription:
+      'Aventurează-te tot mai adânc într-un templu blestemat, împărțind rubinele strălucitoare între cei care îndrăznesc să rămână. Fugi în secret spre tabără înainte să apară a doua capcană identică!',
+    guide: {
+      overview:
+        'Pe parcursul a 5 expediții, toți exploratorii dezvăluie simultan dacă Merg Mai Departe sau se Retrag. Rămâi pentru a împărți comorile noi — dar la al doilea pericol identic, toți cei dinăuntru pierd tot ce au în buzunar.',
+      howToPlay: [
+        'Întoarce 1 Carte de Templu: Comoara se împarte egal între exploratorii rămași, iar restul rămâne pe potecă.',
+        'Artefactele (5 sau 10 pietre) pot fi luate DOAR dacă un singur explorator se retrage singur într-o tură.',
+        'Fiecare jucător alege în secret MERG MAI DEPARTE sau RETRAGERE și dezvăluie simultan.',
+        'Cei care se retrag își pun buzunarul la adăpost în Cufăr și împart resturile de pe potecă.',
+        'Dacă apare al 2-lea Pericol identic (Șerpi, Păianjeni, Mumie, Lavă, Bolovan), templul se prăbușește!',
+      ],
+      proTips: [
+        'Să te retragi singur când un Artefact de 10 puncte e pe potecă bate adesea împărțirea a 3 rubine.',
+        'Ține minte ce pericole au ieșit deja — odată ce a apărut 1 Lavă, următoarea poate fi fatală.',
+      ],
+      expansionsOrModes:
+        '5 expediții complete cu eliminare permanentă a capcanei care a declanșat prăbușirea.',
+    },
+  },
+  hanabi: {
+    title: 'HANABI',
+    category: 'Co-op Informație Inversă',
+    vibe: 'Puzzle Cooperativ',
+    shortDescription:
+      'Un puzzle cooperativ genial în care vezi cărțile tuturor celorlalți — dar niciodată pe ale tale! Cheltuiește jetoane de Indiciu pentru a ghida colegii să lanseze 5 artificii 1→5 înainte să explodeze fitilele.',
+    guide: {
+      overview:
+        'Colaborați pentru a construi 5 șiruri de artificii în ordine strictă 1-2-3-4-5. Comunicarea este limitată strict la oferirea de Indicii de Culoare sau Număr către colegi.',
+      howToPlay: [
+        'În tura ta, alege 1 acțiune: Oferă un Indiciu (costă 1 jeton), Decartează (+1 jeton Indiciu) sau Joacă o carte.',
+        'Indiciile marchează automat TOATE cărțile din mâna colegului care au culoarea sau numărul ales.',
+        'Dacă joci numărul următor necesar pe culoarea respectivă, artificiul crește; altfel declanșezi 1 Lovitură de Fitil!',
+        'Obține scor maxim (25 sau 30) înainte să se termine pachetul sau să atingi 3 Lovituri.',
+      ],
+      proTips: [
+        'Nu decarta o carte dacă nu ești sigur că e inutilă — mai ales cărțile de 5, fiindcă există doar un exemplar din fiecare!',
+        'Un indiciu primit chiar înaintea turei tale înseamnă de obicei „Joacă această carte acum”.',
+      ],
+      expansionsOrModes:
+        'Include modul Clasic (50 cărți, max 25) și extensia opțională Curcubeu (al 6-lea șir, 60 cărți, max 30).',
+    },
+  },
+  scout: {
+    title: 'SCOUT',
+    category: 'Cărți & Combinații',
+    vibe: 'Combo-uri Istețe',
+    shortDescription:
+      'Cărți cu două fețe și o regulă de aur: NU îți poți reordona niciodată mâna! Întoarce-ți toată mâna o dată la început de rundă, apoi joacă formații mai tari sau recrutează cărți de pe masă.',
+    guide: {
+      overview:
+        'Fiecare carte are două numere (sus și jos). La începutul rundei poți întoarce întreaga mână cu susul în jos, apoi bați formația de pe masă sau iei o carte de la capătul ei și o inserezi oriunde în mână.',
+      howToPlay: [
+        'La începutul rundei, alege orientarea mâinii (Păstrează sau Întoarce 180°). Nu ai voie să muți cărțile între ele!',
+        'În tura ta, JOACĂ (SHOW) o combinație adiacentă mai puternică (mai multe cărți, sau același număr unde Setul bate Suita).',
+        'SAU RECRUTEAZĂ (SCOUT) o carte de la capătul stâng/drept al mesei și insereaz-o în orice gol din mâna ta (+1 VP proprietarului).',
+        'O dată pe rundă poți folosi jetonul SCOUT & SHOW pentru a recruta și a juca imediat!',
+        'Runda se termină când cineva își golește mâna sau când formația lui rămâne nebătută un tur complet.',
+      ],
+      proTips: [
+        'Să inserezi o carte recrutată între două cărți identice îți poate transforma mâna într-un Set de 4!',
+        'Păstrează jetonul Scout & Show pentru un furt decisiv la final de rundă.',
+      ],
+      expansionsOrModes:
+        'Reguli complete pentru 2–5 jucători (inclusiv 3 jetoane Scout & Show în 2 jucători).',
+    },
+  },
+  splendor: {
+    title: 'SPLENDOR',
+    category: 'Construcție de Motor',
+    vibe: 'Economie Crispă',
+    shortDescription:
+      'Adună jetoane de pietre prețioase ASCII pentru a cumpăra mine ce oferă reduceri permanente. Leagă-ți motorul de cărți valoroase și atrage Nobili Renascentiști într-o cursă spre 15 puncte.',
+    guide: {
+      overview:
+        'Cheltuiește Smaralde, Safire, Rubine, Diamante, Onix și Aur (Joker) pentru a cumpăra Cărți de Dezvoltare I–III. Fiecare carte oferă o reducere permanentă la achizițiile viitoare — primul la 15 puncte declanșează runda finală.',
+      howToPlay: [
+        'În tura ta, alege 1 acțiune: Ia 3 jetoane de culori diferite, SAU ia 2 identice (dacă mai sunt 4+ în bancă).',
+        'SAU Rezervă 1 carte de pe masă/pachet (primești +1 Aur Joker, max 3 rezervate).',
+        'SAU Cumpără o carte folosind jetoanele tale + reducerile permanente ale cărților deja cumpărate.',
+        'La final de tură, dacă reducerile tale îndeplinesc cerințele unui Nobil, acesta te vizitează automat (+3 VP)!',
+      ],
+      proTips: [
+        'Concentrează-te pe 2–3 culori la început ca să poți cumpăra cărți de Nivel II aproape gratis pe parcurs.',
+        'Rezervarea unei cărți dorite de adversar (și luarea unui Aur) este o mutare clasică de blocaj.',
+      ],
+      expansionsOrModes:
+        'Toate cele 90 de cărți oficiale (Nivel 1–3), 10 Nobili și limită de 10 jetoane în mână.',
+    },
+  },
+  cartographers: {
+    title: 'CARTOGRAPHERS',
+    category: 'Flip-and-Write',
+    vibe: 'Puzzle Spațial',
+    shortDescription:
+      'Toți desenează simultan din același pachet de Explorare pe propria hartă ASCII 11×11. Rotește și pictează Păduri, Sate, Ferme și Râuri pentru decretele fiecărui anotimp — ferindu-te de monștrii vecinilor!',
+    guide: {
+      overview:
+        'De-a lungul a 4 Anotimpuri (Primăvară, Vară, Toamnă, Iarnă), întoarce cărți cu forme poliomino și tipuri de teren. Așază-le inteligent pe grila 11×11 pentru a puncta cele două Decrete active ale sezonului.',
+      howToPlay: [
+        'Întoarce o carte de Explorare cu o formă (rotește [R] / oglindește [F] liber) și 1–2 opțiuni de teren.',
+        'Toți jucătorii își plasează simultan forma pe pătratele libere ale propriei hărți 11×11.',
+        'Cărțile de Ruine obligă următoarea formă să acopere un spațiu Ruină; Ambuscadele pun Monștri pe harta vecinului!',
+        'La atingerea pragului de Timp al sezonului, se punctează cele două Decrete active + Monedele minus spațiile goale lângă Monștri.',
+      ],
+      proTips: [
+        'Planifică din timp pentru sezoanele viitoare — Decretele B și C punctează Vara, C și D Toamna, D și A Iarna!',
+        'Înconjoară Munții pe toate cele 4 laturi devreme pentru a primi Monede bonus în fiecare anotimp.',
+      ],
+      expansionsOrModes:
+        'Mod Solo (1j) și Multiplayer Simultan (2–10j) cu toate cele 12 Decrete oficiale.',
+    },
+  },
+};
+
+export function getLocalizedGame(game, lang = 'en') {
+  if (!game) return null;
+  if (lang !== 'ro' || !RO_GAME_OVERLAYS[game.id]) return game;
+  const ro = RO_GAME_OVERLAYS[game.id];
+  return {
+    ...game,
+    ...ro,
+    guide: {
+      ...game.guide,
+      ...ro.guide,
+    },
+  };
 }

@@ -19,13 +19,16 @@
 / /_\ \\___ \( (__  _)(_  _)(_   ( (_ \/    \/ \/ \ ) _)  ) _ ((  O ))  (
 \_/ \_/(____/ \___)(____)(____)   \___/\_/\_/\_)(_/(____)(____/ \__/(_/\_)
         </pre>
-        <p class="subtitle">MULTI-GAME COLORED ASCII PLATFORM · LOCAL, LAN &amp; REMOTE · DESKTOP &amp; MOBILE</p>
+        <p id="hub-subtitle" class="subtitle">MULTI-GAME COLORED ASCII PLATFORM · LOCAL, LAN &amp; REMOTE · DESKTOP &amp; MOBILE</p>
       </header>
 
       <div class="hub-join-bar panel">
-        <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
-          <span>JOIN ANY ROOM BY CODE</span>
-          <button id="hub-toggle-gfx" class="btn btn-sm active" title="Toggle 1x / 2x ASCII Quality">GFX: Ultra 2×</button>
+        <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="hub-join-title">JOIN ANY ROOM BY CODE</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="hub-toggle-lang" class="btn btn-sm" title="Switch Language (EN / RO)">EN | RO</button>
+            <button id="hub-toggle-gfx" class="btn btn-sm active" title="Toggle 1x / 2x ASCII Quality">GFX: Ultra 2×</button>
+          </div>
         </div>
         <div class="join-grid">
           <input id="hub-join-code" type="text" maxlength="8" placeholder="Room Code (e.g. K7M4P)" style="text-transform:uppercase;" />
@@ -35,7 +38,7 @@
         <div id="hub-join-error" class="error-text"></div>
       </div>
 
-      <div class="hub-section-hdr">PLAYABLE NOW (13 GAMES)</div>
+      <div id="hub-playable-hdr" class="hub-section-hdr">PLAYABLE NOW (13 GAMES)</div>
       <div id="hub-cards" class="hub-cards"></div>
       <div id="hub-coming-soon" class="hub-cards" style="display:none;"></div>
     </div>
@@ -169,6 +172,7 @@
         <button id="btn-zoom-out" class="btn btn-sm" title="Zoom Out (-)">-</button>
         <button id="btn-recenter" class="btn btn-sm" title="Recenter (0)">⌖ (0,0)</button>
         <button id="btn-toggle-gfx" class="btn btn-sm active" title="Toggle 1x / 2x ASCII Quality">GFX: Ultra 2×</button>
+        <button id="btn-toggle-lang" class="btn btn-sm" title="Switch Language (EN / RO)">EN | RO</button>
         <button id="btn-toggle-glow" class="btn btn-sm" title="Toggle CRT Glow">CRT Glow: ON</button>
         <button id="btn-toggle-anim" class="btn btn-sm active" title="Toggle Ambient Animations">Anim: ON</button>
         <button id="btn-toggle-mute" class="btn btn-sm" title="Toggle Turn Sound">Sound: ON</button>
