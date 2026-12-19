@@ -7,6 +7,8 @@ import {
   publishRoomWake,
   redisCommand,
   redisPipeline,
+  roomWakeBus,
+  roomWakeChannel,
 } from './_redis.js';
 import { handleRoomEvents } from './events.js';
 
@@ -577,12 +579,14 @@ async function handleAction(code, req, res) {
     timestamp: nowSec(),
   };
 
+  const wakeMsg = `action:${seq}`;
   await redisPipeline([
     ['HSET', kActions(code), String(seq), JSON.stringify(entry)],
     ['EXPIRE', kActions(code), ROOM_TTL_SECONDS],
     ['EXPIRE', kMeta(code), ROOM_TTL_SECONDS],
+    ['PUBLISH', roomWakeChannel(code), wakeMsg],
   ]);
-  await publishRoomWake(code, `action:${seq}`);
+  roomWakeBus.emit(roomWakeChannel(code), wakeMsg);
 
   return sendJson(res, 200, { ok: true, seq });
 }
@@ -614,9 +618,11 @@ async function handleState(code, req, res) {
     }
   }
 
+  const wakeMsg = `state:${Date.now()}`;
+  cmds.push(['PUBLISH', roomWakeChannel(code), wakeMsg]);
   const results = await redisPipeline(cmds);
   const nextVersion = Number(results[2]?.result || 1);
-  await publishRoomWake(code, `state:${nextVersion}`);
+  roomWakeBus.emit(roomWakeChannel(code), `state:${nextVersion}`);
   return sendJson(res, 200, { ok: true, version: nextVersion });
 }
 
