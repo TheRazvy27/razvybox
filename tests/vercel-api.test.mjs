@@ -73,8 +73,19 @@ async function run() {
   assert.equal(recon.json.seatIndex, 1);
   assert.equal(recon.json.clientToken, guestTok);
 
-  // Spectator when seats full
-  const spec = await invoke('POST', `/api/rooms/${code}/join`, { name: 'SpecC' });
+  // Additional guests auto-expand seats up to game max (6p for Whist) in LOBBY
+  const j2 = await invoke('POST', `/api/rooms/${code}/join`, { name: 'GuestC' });
+  assert.equal(j2.status, 200);
+  assert.equal(j2.json.role, 'guest');
+  assert.equal(j2.json.seatIndex, 2);
+
+  // Fill remaining Whist seats (3, 4, 5), then 7th player overflows to spectator
+  for (let i = 3; i < 6; i++) {
+    const jx = await invoke('POST', `/api/rooms/${code}/join`, { name: `Guest${i}` });
+    assert.equal(jx.json.role, 'guest');
+    assert.equal(jx.json.seatIndex, i);
+  }
+  const spec = await invoke('POST', `/api/rooms/${code}/join`, { name: 'SpecOverflow' });
   assert.equal(spec.status, 200);
   assert.equal(spec.json.role, 'spectator');
   assert.equal(spec.json.seatIndex, -1);
@@ -87,7 +98,7 @@ async function run() {
     config: { scheduleType: 'quick' },
   });
   assert.equal(lob.status, 200);
-  assert.equal(lob.json.lobby.seats.length, 3);
+  assert.equal(lob.json.lobby.seats.length, 7);
   assert.equal(lob.json.lobby.config.scheduleType, 'quick');
 
   // 5. Start match with split publicState + privateBySeat

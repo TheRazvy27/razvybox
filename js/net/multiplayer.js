@@ -4,6 +4,7 @@
  */
 
 const MP_SESSION_KEY = 'ascii_gamebox_mp_session_v2';
+const MP_HOST_STATE_KEY = 'ascii_gamebox_host_state_v1';
 
 const tunnelListeners = new Set();
 let sharedServerInfo = null;
@@ -144,6 +145,46 @@ export class MultiplayerClient {
   clearSession() {
     try {
       sessionStorage.removeItem(MP_SESSION_KEY);
+      sessionStorage.removeItem(MP_HOST_STATE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  saveHostState(gameId, stateSnapshot) {
+    if (this.role !== 'host' || !this.roomCode) return;
+    try {
+      sessionStorage.setItem(
+        MP_HOST_STATE_KEY,
+        JSON.stringify({
+          roomCode: this.roomCode,
+          gameId: gameId || this.gameId,
+          version: this.version,
+          lastSeq: this.lastSeq,
+          state: stateSnapshot,
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }
+
+  loadHostState(gameId) {
+    try {
+      const raw = sessionStorage.getItem(MP_HOST_STATE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.roomCode !== this.roomCode) return null;
+      if (gameId && parsed.gameId !== gameId) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  clearHostState() {
+    try {
+      sessionStorage.removeItem(MP_HOST_STATE_KEY);
     } catch {
       // ignore
     }

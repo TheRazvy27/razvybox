@@ -156,6 +156,7 @@ export class ShadowChancellorUI {
         if (!this.state) return;
         const ok = executeShadowChancellorValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
+          this.mp.saveHostState('shadowchancellor', this.state);
           await this.mp.pushState(sanitizeShadowChancellorStateForNetwork(this.state), item.seq);
           this.renderGame();
           this.maybeScheduleBot();
@@ -175,6 +176,18 @@ export class ShadowChancellorUI {
     if (opts.prejoinedLobby) {
       this.isMultiplayer = true;
       this.mp.startPolling();
+      if (this.mp.role === 'host' && opts.prejoinedLobby.status === 'PLAYING') {
+        const savedHost = this.mp.loadHostState('shadowchancellor');
+        if (savedHost?.state) {
+          if (typeof savedHost.version === 'number') this.mp.version = savedHost.version;
+          if (typeof savedHost.lastSeq === 'number') this.mp.lastSeq = savedHost.lastSeq;
+          this.state = savedHost.state;
+          this.mode = 'game';
+          this.renderGame();
+          this.maybeScheduleBot();
+          return;
+        }
+      }
       this.renderLobby(opts.prejoinedLobby);
     } else {
       this.renderSetup();
@@ -183,6 +196,7 @@ export class ShadowChancellorUI {
 
   destroy() {
     if (this.botTimer) clearTimeout(this.botTimer);
+    this.mp.stopPolling();
     if (this._unsubGfx) this._unsubGfx();
     if (this._unsubLang) this._unsubLang();
   }

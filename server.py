@@ -370,7 +370,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                     })
                     return
 
-            # 2. Assign next open human seat
+            # 2. Assign next open human seat (or auto-expand up to game max in LOBBY)
             if room["status"] == "LOBBY":
                 for seat in room["seats"]:
                     if not seat["isBot"] and not seat["claimed"]:
@@ -388,6 +388,41 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                             "lobby": sanitize_lobby(room),
                         })
                         return
+                gid = room.get("gameId", "carcassonne")
+                cfg = room.get("config") or {}
+                max_p = {
+                    "carcassonne": 6 if (cfg.get("expansions") or {}).get("innsCathedrals") else 5,
+                    "saboteur": 12 if cfg.get("saboteur2") else 10,
+                    "azul": 4, "splendor": 4,
+                    "hanabi": 5, "scout": 5,
+                    "loveletter": 6, "skull": 6, "coup": 6, "deepsea": 6, "whist": 6,
+                    "incangold": 8,
+                    "cartographers": 10, "shadowchancellor": 10, "signalintruder": 10,
+                    "wavelength": 12,
+                }.get(gid, 6)
+                if len(room["seats"]) < max_p:
+                    token = secrets.token_urlsafe(16)
+                    used_colors = {s.get("colorIndex", 0) for s in room["seats"]}
+                    color_idx = next((c for c in range(8) if c not in used_colors), len(room["seats"]) % 8)
+                    new_seat = {
+                        "seatIndex": len(room["seats"]),
+                        "name": name,
+                        "colorIndex": color_idx,
+                        "isBot": False,
+                        "claimed": True,
+                        "clientToken": token,
+                        "lastSeen": now,
+                    }
+                    room["seats"].append(new_seat)
+                    self.send_json(200, {
+                        "roomCode": code,
+                        "gameId": gid,
+                        "clientToken": token,
+                        "seatIndex": new_seat["seatIndex"],
+                        "role": "guest",
+                        "lobby": sanitize_lobby(room),
+                    })
+                    return
 
             # 3. Spectator fallback
             token = secrets.token_urlsafe(16)

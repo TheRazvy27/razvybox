@@ -110,6 +110,7 @@ export class CarcassonneUI {
         const ok = executeValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
           await this.mp.pushState({ state: sanitizeStateForNetwork(this.state) }, item.seq);
+          this.mp.saveHostState('carcassonne', serializeState(this.state));
           saveAutosave(this.state, 'carcassonne');
           this.refreshUI();
         }
@@ -129,7 +130,19 @@ export class CarcassonneUI {
     this._initSetupScreen();
     this._initGameControls();
     if (opts.prejoinedLobby) {
-      this._enterLobbyView();
+      if (this.mp.role === 'host' && opts.prejoinedLobby.status === 'PLAYING') {
+        const savedHost = this.mp.loadHostState('carcassonne');
+        if (savedHost && savedHost.state) {
+          this.mp.version = savedHost.version || opts.prejoinedLobby.version || 1;
+          this.mp.lastSeq = savedHost.lastSeq || 0;
+          const restored = deserializeState(savedHost.state);
+          this.startMatch(restored, true);
+        } else {
+          this._enterLobbyView();
+        }
+      } else {
+        this._enterLobbyView();
+      }
     } else {
       this.mp.fetchServerInfo();
     }
@@ -580,26 +593,27 @@ export class CarcassonneUI {
   }
 
   _initGameControls() {
-    document.getElementById('btn-rotate-cw').addEventListener('click', () => this.rotate(1));
-    document.getElementById('btn-rotate-ccw').addEventListener('click', () => this.rotate(-1));
-    document.getElementById('btn-zoom-in').addEventListener('click', () => this.viewport.setZoom(this.viewport.zoom * 1.18));
-    document.getElementById('btn-zoom-out').addEventListener('click', () => this.viewport.setZoom(this.viewport.zoom * 0.85));
-    document.getElementById('btn-recenter').addEventListener('click', () => this.viewport.centerOn(0, 0));
-    document.getElementById('btn-mob-recenter').addEventListener('click', () => this.viewport.centerOn(0, 0));
+    const sig = { signal: this._ac.signal };
+    document.getElementById('btn-rotate-cw').addEventListener('click', () => this.rotate(1), sig);
+    document.getElementById('btn-rotate-ccw').addEventListener('click', () => this.rotate(-1), sig);
+    document.getElementById('btn-zoom-in').addEventListener('click', () => this.viewport.setZoom(this.viewport.zoom * 1.18), sig);
+    document.getElementById('btn-zoom-out').addEventListener('click', () => this.viewport.setZoom(this.viewport.zoom * 0.85), sig);
+    document.getElementById('btn-recenter').addEventListener('click', () => this.viewport.centerOn(0, 0), sig);
+    document.getElementById('btn-mob-recenter').addEventListener('click', () => this.viewport.centerOn(0, 0), sig);
 
     const glowBtn = document.getElementById('btn-toggle-glow');
     glowBtn.classList.toggle('active', this.viewport.glowMode);
     glowBtn.textContent = `CRT Glow: ${this.viewport.glowMode ? 'ON' : 'OFF'}`;
     document.body.classList.toggle('crt-scanlines', this.viewport.glowMode);
 
-    glowBtn.addEventListener('click', () => this.toggleGlow());
+    glowBtn.addEventListener('click', () => this.toggleGlow(), sig);
 
     const gfxBtn = document.getElementById('btn-toggle-gfx');
     if (gfxBtn) {
       this._updateGfxBtn();
       gfxBtn.addEventListener('click', () => {
         toggleGfxQuality();
-      });
+      }, sig);
     }
 
     const animBtn = document.getElementById('btn-toggle-anim');
@@ -607,40 +621,41 @@ export class CarcassonneUI {
       this.viewport.animateAmbient = !this.viewport.animateAmbient;
       animBtn.classList.toggle('active', this.viewport.animateAmbient);
       animBtn.textContent = `Anim: ${this.viewport.animateAmbient ? 'ON' : 'OFF'}`;
-    });
+    }, sig);
 
     const muteBtn = document.getElementById('btn-toggle-mute');
     muteBtn.addEventListener('click', () => {
       this.muted = !this.muted;
       muteBtn.textContent = `Sound: ${this.muted ? 'OFF' : 'ON'}`;
-    });
+    }, sig);
 
     const helpModal = document.getElementById('help-modal');
     document.getElementById('btn-help').addEventListener('click', () => {
       helpModal.style.display = helpModal.style.display === 'none' ? 'flex' : 'none';
-    });
+    }, sig);
     document.getElementById('btn-close-help').addEventListener('click', () => {
       helpModal.style.display = 'none';
-    });
+    }, sig);
 
-    document.getElementById('btn-undo').addEventListener('click', () => this.undoTurn());
+    document.getElementById('btn-undo').addEventListener('click', () => this.undoTurn(), sig);
     document.getElementById('btn-export').addEventListener('click', () => {
       if (this.state) exportStateJSON(this.state, 'carcassonne');
-    });
-    document.getElementById('btn-new-setup').addEventListener('click', () => this.exitToMenu());
+    }, sig);
+    document.getElementById('btn-new-setup').addEventListener('click', () => this.exitToMenu(), sig);
     const backHubBtn = document.getElementById('btn-back-hub');
     if (backHubBtn) {
       backHubBtn.onclick = () => {
+        if (this.isMultiplayer || this.mp.roomCode) this.mp.clearSession();
         this.destroy();
         if (this.onBackToHub) this.onBackToHub();
       };
     }
 
     // Mobile drawer tabs
-    document.getElementById('btn-mob-scores').addEventListener('click', () => this.openMobileDrawer('scores'));
-    document.getElementById('btn-mob-log').addEventListener('click', () => this.openMobileDrawer('log'));
-    document.getElementById('btn-mob-menu').addEventListener('click', () => this.openMobileDrawer('menu'));
-    document.getElementById('btn-close-drawer').addEventListener('click', () => this.closeMobileDrawer());
+    document.getElementById('btn-mob-scores').addEventListener('click', () => this.openMobileDrawer('scores'), sig);
+    document.getElementById('btn-mob-log').addEventListener('click', () => this.openMobileDrawer('log'), sig);
+    document.getElementById('btn-mob-menu').addEventListener('click', () => this.openMobileDrawer('menu'), sig);
+    document.getElementById('btn-close-drawer').addEventListener('click', () => this.closeMobileDrawer(), sig);
 
     this._keyHandler = (e) => {
       if (!this.state || document.getElementById('game-screen').style.display === 'none') return;
@@ -726,6 +741,9 @@ export class CarcassonneUI {
     this.viewport.startLoop();
 
     this.refreshUI();
+    if (isMultiplayer && this.mp.role === 'host') {
+      this.mp.saveHostState('carcassonne', serializeState(this.state));
+    }
     if (!isMultiplayer) {
       this._scheduleAutoSkipOrBot();
     }
@@ -749,6 +767,7 @@ export class CarcassonneUI {
           this.abbeyMode = false;
           saveAutosave(this.state, 'carcassonne');
           this.mp.pushState({ state: sanitizeStateForNetwork(this.state) }, this.mp.lastSeq);
+          this.mp.saveHostState('carcassonne', serializeState(this.state));
           this.refreshUI();
         }
       } else {
@@ -1346,6 +1365,28 @@ export class CarcassonneUI {
       const top = document.createElement('div');
       top.className = 'score-top';
       top.innerHTML = `<span style="color:${p.color}">${dotHtml}■ ${p.name}${p.isBot ? ' [AI]' : ''}</span><span>${p.score} pts</span>`;
+
+      if (this.isMultiplayer && this.mp.role === 'host' && p.id > 0 && !p.isBot && s.phase !== PHASES.GAME_OVER) {
+        const botBtn = document.createElement('button');
+        botBtn.className = 'btn btn-sm carc-bot-seat-btn';
+        botBtn.style.cssText = 'padding:1px 6px;font-size:10px;margin-left:6px;';
+        botBtn.title = 'Convert stuck/disconnected player to AI Bot';
+        botBtn.textContent = '→ Bot';
+        botBtn.onclick = async () => {
+          p.isBot = true;
+          let guard = 0;
+          while (s.phase !== PHASES.GAME_OVER && guard < 120) {
+            const activeIdx = getActiveSeatIndex(s);
+            if (!s.players[activeIdx]?.isBot) break;
+            if (!stepBot(s)) break;
+            guard++;
+          }
+          await this.mp.pushState({ state: sanitizeStateForNetwork(s) }, this.mp.lastSeq);
+          this.mp.saveHostState('carcassonne', serializeState(s));
+          this.refreshUI();
+        };
+        top.appendChild(botBtn);
+      }
 
       const parts = [`M:${p.meeples}`];
       if (s.expansions.abbot) parts.push(`Abbot:${p.abbot}`);

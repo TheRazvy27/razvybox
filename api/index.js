@@ -234,6 +234,37 @@ async function handleCreateRoom(req, res) {
   });
 }
 
+function maxPlayersForGame(gameId, config) {
+  switch (gameId) {
+    case 'carcassonne':
+      return config?.expansions?.innsCathedrals ? 6 : 5;
+    case 'saboteur':
+      return config?.saboteur2 ? 12 : 10;
+    case 'azul':
+    case 'splendor':
+      return 4;
+    case 'hanabi':
+    case 'scout':
+      return 5;
+    case 'loveletter':
+    case 'skull':
+    case 'coup':
+    case 'deepsea':
+    case 'whist':
+      return 6;
+    case 'incangold':
+      return 8;
+    case 'cartographers':
+    case 'shadowchancellor':
+    case 'signalintruder':
+      return 10;
+    case 'wavelength':
+      return 12;
+    default:
+      return 6;
+  }
+}
+
 async function handleJoin(code, req, res) {
   const body = await readJsonBody(req);
   const name = String(body.name || 'Guest').trim().slice(0, 24) || 'Guest';
@@ -284,6 +315,43 @@ async function handleJoin(code, req, res) {
           lobby: sanitizeLobby(meta, hbMap),
         });
       }
+    }
+    const maxP = maxPlayersForGame(meta.gameId, meta.config);
+    if (meta.seats.length < maxP) {
+      const token = randomToken();
+      const usedColors = new Set(meta.seats.map((s) => s.colorIndex));
+      let colorIndex = meta.seats.length % 8;
+      for (let c = 0; c < 8; c++) {
+        if (!usedColors.has(c)) {
+          colorIndex = c;
+          break;
+        }
+      }
+      const newSeat = {
+        seatIndex: meta.seats.length,
+        name,
+        colorIndex,
+        isBot: false,
+        claimed: true,
+        clientToken: token,
+        lastSeen: now,
+      };
+      meta.seats.push(newSeat);
+      hbMap[token] = String(now);
+      await redisPipeline([
+        ['HSET', kMeta(code), 'seats', JSON.stringify(meta.seats)],
+        ['EXPIRE', kMeta(code), ROOM_TTL_SECONDS],
+        ['HSET', kHb(code), token, String(now)],
+        ['EXPIRE', kHb(code), ROOM_TTL_SECONDS],
+      ]);
+      return sendJson(res, 200, {
+        roomCode: code,
+        gameId: meta.gameId,
+        clientToken: token,
+        seatIndex: newSeat.seatIndex,
+        role: 'guest',
+        lobby: sanitizeLobby(meta, hbMap),
+      });
     }
   }
 

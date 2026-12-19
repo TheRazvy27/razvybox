@@ -142,8 +142,9 @@ export class WhistUI {
         if (!this.state) return;
         const ok = executeWhistValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeWhistStateForNetwork(this.state), item.seq);
+          this.mp.saveHostState('whist', this.state);
           this.renderGame();
+          await this.mp.pushState(sanitizeWhistStateForNetwork(this.state), item.seq);
           this.maybeScheduleAutomation();
         }
       },
@@ -161,6 +162,18 @@ export class WhistUI {
     if (opts.prejoinedLobby) {
       this.isMultiplayer = true;
       this.mp.startPolling();
+      if (this.mp.role === 'host' && opts.prejoinedLobby.status === 'PLAYING') {
+        const savedHost = this.mp.loadHostState('whist');
+        if (savedHost?.state) {
+          if (typeof savedHost.version === 'number') this.mp.version = savedHost.version;
+          if (typeof savedHost.lastSeq === 'number') this.mp.lastSeq = savedHost.lastSeq;
+          this.state = savedHost.state;
+          this.mode = 'game';
+          this.renderGame();
+          this.maybeScheduleAutomation();
+          return;
+        }
+      }
       this.renderLobby(opts.prejoinedLobby);
     } else {
       this.renderSetup();
@@ -170,6 +183,7 @@ export class WhistUI {
   destroy() {
     if (this.botTimer) clearTimeout(this.botTimer);
     if (this.trickTimer) clearTimeout(this.trickTimer);
+    this.mp.stopPolling();
     if (this._unsubGfx) this._unsubGfx();
     if (this._unsubLang) this._unsubLang();
   }

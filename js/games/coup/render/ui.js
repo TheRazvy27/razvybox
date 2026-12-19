@@ -91,6 +91,7 @@ export class CoupUI {
         if (!this.state) return;
         const ok = executeCoupValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
+          this.mp.saveHostState('coup', this.state);
           await this.mp.pushState(sanitizeCoupStateForNetwork(this.state), item.seq);
           this.renderGame();
           this.maybeScheduleBot();
@@ -100,6 +101,7 @@ export class CoupUI {
         if (status !== 'PLAYING' || !data.publicState) return;
         this.isMultiplayer = true;
         this.mode = 'game';
+        if (this.mp.role === 'host' && this.state?.deck) return;
         this.state = hydrateCoupClientState(data.publicState, data.privateState, this.mp.seatIndex);
         this.pendingAction = null;
         this.exchangeSelected.clear();
@@ -110,6 +112,19 @@ export class CoupUI {
     if (opts.prejoinedLobby) {
       this.isMultiplayer = true;
       this.mp.startPolling();
+      if (this.mp.role === 'host' && opts.prejoinedLobby.status === 'PLAYING') {
+        const savedHost = this.mp.loadHostState('coup');
+        if (savedHost?.state) {
+          if (typeof savedHost.version === 'number') this.mp.version = savedHost.version;
+          if (typeof savedHost.lastSeq === 'number') this.mp.lastSeq = savedHost.lastSeq;
+          this.state = savedHost.state;
+          this.mode = 'game';
+          this.startReactionMonitoring();
+          this.renderGame();
+          this.maybeScheduleBot();
+          return;
+        }
+      }
       this.renderLobby(opts.prejoinedLobby);
     } else {
       this.renderSetup();
@@ -365,6 +380,7 @@ export class CoupUI {
         this.state = createCoupState({ players, reactionSeconds: reactionSec });
         this.mode = 'game';
         await this.mp.startMatch(sanitizeCoupStateForNetwork(this.state));
+        this.mp.saveHostState('coup', this.state);
         this.startReactionMonitoring();
         this.renderGame();
         this.maybeScheduleBot();

@@ -82,6 +82,7 @@ export class SaboteurUI {
         if (!this.state) return;
         const ok = executeSaboteurValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
+          this.mp.saveHostState('saboteur', this.state);
           await this.mp.pushState(sanitizeSaboteurStateForNetwork(this.state), item.seq);
           this.renderGame();
         }
@@ -99,7 +100,18 @@ export class SaboteurUI {
     };
 
     if (opts.prejoinedLobby) {
-      this.renderLobby(opts.prejoinedLobby);
+      if (this.mp.role === 'host' && opts.prejoinedLobby.status === 'PLAYING') {
+        const savedHost = this.mp.loadHostState('saboteur');
+        if (savedHost && savedHost.state) {
+          if (typeof savedHost.version === 'number') this.mp.version = savedHost.version;
+          if (typeof savedHost.lastSeq === 'number') this.mp.lastSeq = savedHost.lastSeq;
+          this.startMatch(savedHost.state, true);
+        } else {
+          this.renderLobby(opts.prejoinedLobby);
+        }
+      } else {
+        this.renderLobby(opts.prejoinedLobby);
+      }
     } else {
       this.mp.fetchServerInfo();
       this.renderSetup();
@@ -367,6 +379,7 @@ export class SaboteurUI {
           players: lobby.seats.map((s) => ({ name: s.name, isBot: s.isBot, colorIndex: s.colorIndex })),
         });
         await this.mp.startMatch(sanitizeSaboteurStateForNetwork(st));
+        this.mp.saveHostState('saboteur', st);
         this.startMatch(st, true);
       };
     }
@@ -432,6 +445,7 @@ export class SaboteurUI {
       this.renderHandDock();
     };
     this.root.querySelector('#sab-exit').onclick = () => {
+      if (this.isMultiplayer) this.mp.clearSession();
       this.destroy();
       this.onBackToHub?.();
     };
@@ -458,6 +472,7 @@ export class SaboteurUI {
     if (this.isMultiplayer) {
       if (this.mp.role === 'host') {
         if (executeSaboteurValidatedAction(this.state, 0, { type, payload })) {
+          this.mp.saveHostState('saboteur', this.state);
           this.mp.pushState(sanitizeSaboteurStateForNetwork(this.state), this.mp.lastSeq);
           this.renderGame();
         }
@@ -590,13 +605,40 @@ export class SaboteurUI {
       const knownRole = localPlayer?.knownRoles?.[p.id] || p.revealedRole;
       const roleTag = knownRole ? ` [${ROLE_META[knownRole]?.name || knownRole}]` : '';
 
+      const showConvertBot = this.isMultiplayer && this.mp.role === 'host' && p.id !== 0 && !p.isBot;
       chip.innerHTML = `
-        <div style="display:flex;justify-content:space-between;font-weight:bold;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;font-weight:bold;">
           <span style="color:${p.color}">■ ${p.name}${roleTag}</span>
-          <span style="color:#facc15">${p.gold}G</span>
+          <span style="display:flex;align-items:center;gap:4px;">
+            <span style="color:#facc15">${p.gold}G</span>
+            ${showConvertBot ? `<button class="btn btn-sm sab-bot-seat-btn" data-seat="${p.id}" style="padding:1px 4px;font-size:9px;min-height:18px;" title="Convert stuck seat to AI Bot">→Bot</button>` : ''}
+          </span>
         </div>
         <div style="color:#94a3b8;font-size:10px;">Cards: ${handCount} ${icons}</div>
       `;
+      const botBtn = chip.querySelector('.sab-bot-seat-btn');
+      if (botBtn) {
+        botBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          p.isBot = true;
+          if (!p.name.includes('(Bot)')) p.name = `${p.name} (Bot)`;
+          let guard = 0;
+          while (
+            this.state.phase !== SAB_PHASES.GAME_OVER &&
+            this.state.phase !== SAB_PHASES.ROUND_END &&
+            guard < 120
+          ) {
+            const activeIdx = getSaboteurActiveSeatIndex(this.state);
+            const activePlayer = this.state.players[activeIdx];
+            if (!activePlayer || !activePlayer.isBot) break;
+            if (!stepSaboteurBot(this.state)) break;
+            guard++;
+          }
+          this.mp.saveHostState('saboteur', this.state);
+          this.mp.pushState(sanitizeSaboteurStateForNetwork(this.state), this.mp.lastSeq);
+          this.renderGame();
+        };
+      }
 
       if (isPlayerTargetAction && this.isLocalPlayersTurn()) {
         chip.classList.add('targetable');
