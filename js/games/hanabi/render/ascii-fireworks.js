@@ -1,109 +1,140 @@
 import {
-  isUltraQuality,
+  drawCardFrame,
+  drawOverlayBadge,
+  drawOverlayBanner,
+  getQualityTier,
   LRUCanvasCache,
   onGfxQualityChange,
-  rasterizeAsciiGridToCanvas,
+  rasterizeSceneToAsciiCanvas,
 } from '../../../core/ascii-atlas.js';
 import { HAN_COLOR_META } from '../engine/rules.js';
 
 const fireworkCache = new LRUCanvasCache();
 onGfxQualityChange(() => fireworkCache.clear());
 
-function makeGrid(cols, rows) {
-  return Array.from({ length: rows }, () =>
-    Array.from({ length: cols }, () => ({ ch: ' ', color: '#475569' }))
-  );
-}
+const SUIT_SYM = {
+  RED: '♥',
+  YELLOW: '★',
+  GREEN: '♣',
+  BLUE: '◆',
+  WHITE: '○',
+  RAINBOW: '✦',
+};
 
-function putText(g, x, y, text, color) {
-  const rows = g.length;
-  const cols = g[0]?.length || 0;
-  for (let i = 0; i < text.length; i++) {
-    const cx = x + i;
-    if (cx >= 0 && cx < cols && y >= 0 && y < rows) {
-      g[y][cx] = { ch: text[i], color };
-    }
+function drawFireworkBurst(ctx, w, h, hex, rank, tier) {
+  const grad = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.04, w * 0.5, h * 0.5, w * 0.55);
+  grad.addColorStop(0, hex);
+  grad.addColorStop(0.45, '#0f172a');
+  grad.addColorStop(1, '#04060a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  const rays = Math.min(16, 6 + rank * 2 + (tier >= 2 ? 2 : 0));
+  ctx.strokeStyle = hex;
+  ctx.lineWidth = Math.max(1.5, w * 0.038);
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 + Math.cos(a) * w * 0.09, h * 0.48 + Math.sin(a) * h * 0.08);
+    ctx.lineTo(w * 0.5 + Math.cos(a) * w * 0.4, h * 0.48 + Math.sin(a) * h * 0.32);
+    ctx.stroke();
   }
-}
-
-function drawFrame(g, borderCol) {
-  const rows = g.length;
-  const cols = g[0]?.length || 0;
-  for (let x = 0; x < cols; x++) {
-    const edge = x === 0 || x === cols - 1;
-    g[0][x] = { ch: edge ? '+' : '=', color: borderCol };
-    g[rows - 1][x] = { ch: edge ? '+' : '=', color: borderCol };
-  }
-  for (let y = 1; y < rows - 1; y++) {
-    g[y][0] = { ch: '|', color: borderCol };
-    g[y][cols - 1] = { ch: '|', color: borderCol };
-  }
-}
-
-export function buildHanabiCardGrid(card, { isSelf = false, ultra = isUltraQuality() } = {}) {
-  const cols = ultra ? 28 : 14;
-  const rows = ultra ? 20 : 10;
-  const g = makeGrid(cols, rows);
-
-  if (isSelf) {
-    const kCol = card.knownColor ? HAN_COLOR_META[card.knownColor].hex : '#64748b';
-    const kColName = card.knownColor ? HAN_COLOR_META[card.knownColor].name.toUpperCase() : '?';
-    const kNum = card.knownNumber !== null ? String(card.knownNumber) : '?';
-    drawFrame(g, kCol);
-
-    const badge = ultra ? `[ ${kNum} | ${kColName} ]` : `[${kNum}|${card.knownColor ? HAN_COLOR_META[card.knownColor].short : '?'}]`;
-    putText(g, Math.floor((cols - badge.length) / 2), ultra ? 3 : 2, badge, kCol);
-
-    const art = ultra
-      ? ['    .---.    ', '   (  ?  )   ', '    `---`    ', '   MYSTERY   ']
-      : ['  ( ? )  ', ' MYSTERY '];
-    const sy = ultra ? 7 : 4;
-    art.forEach((line, i) => {
-      putText(g, Math.floor((cols - line.length) / 2), sy + i * (ultra ? 2 : 1), line, kCol);
-    });
-
-    if (ultra && (card.notNumbers?.length || card.notColors?.length)) {
-      const notStr = `!${card.notNumbers.join('')}${card.notColors.map((c) => HAN_COLOR_META[c].short).join('')}`;
-      putText(g, Math.floor((cols - notStr.length) / 2), rows - 3, notStr.slice(0, cols - 4), '#475569');
-    }
-    return g;
-  }
-
-  const meta = HAN_COLOR_META[card.color] || HAN_COLOR_META.WHITE;
-  drawFrame(g, meta.hex);
-  const hdr = ultra ? `${meta.name.toUpperCase()} #${card.number}` : `${meta.short}#${card.number}`;
-  putText(g, Math.floor((cols - hdr.length) / 2), ultra ? 2 : 1, hdr, meta.hex);
-
-  const burst = ultra
-    ? ['   \\  *  /   ', `  --✦(${card.number})✦--  `, '   /  *  \\   ', '  ✦ * ✦ * ✦  ']
-    : [` *(${card.number})* `, '  ✦*✦  '];
-  const sy = ultra ? 6 : 3;
-  burst.forEach((line, i) => {
-    putText(g, Math.floor((cols - line.length) / 2), sy + i * (ultra ? 2 : 1), line, meta.hex);
-  });
-
-  if (card.knownColor || card.knownNumber !== null) {
-    const clueTag = `${card.knownNumber ?? '?'}|${card.knownColor ? HAN_COLOR_META[card.knownColor].short : '?'}`;
-    putText(g, Math.floor((cols - clueTag.length) / 2), rows - (ultra ? 3 : 2), clueTag, '#facc15');
-  }
-  return g;
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath();
+  ctx.arc(w * 0.5, h * 0.48, w * 0.12, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 export function getCachedHanabiCardCanvas(card, { isSelf = false, glow = true } = {}) {
-  const ultra = isUltraQuality();
+  const tier = getQualityTier();
   const key = isSelf
-    ? `HAN:S:${card.knownColor || 'N'}:${card.knownNumber || 'N'}:${(card.notColors || []).join('')}:${(card.notNumbers || []).join('')}:${ultra ? '2x' : '1x'}:${glow ? 'G' : 'F'}`
-    : `HAN:O:${card.color}:${card.number}:${card.knownColor || 'N'}:${card.knownNumber || 'N'}:${ultra ? '2x' : '1x'}:${glow ? 'G' : 'F'}`;
+    ? `HAN2:S:${card.knownColor || 'N'}:${card.knownNumber || 'N'}:${(card.notColors || []).join('')}:${(card.notNumbers || []).join('')}:t${tier}:${glow ? 'G' : 'F'}`
+    : `HAN2:O:${card.color}:${card.number}:${card.knownColor || 'N'}:${card.knownNumber || 'N'}:t${tier}:${glow ? 'G' : 'F'}`;
   let out = fireworkCache.get(key);
   if (out) return out;
 
-  const cols = ultra ? 28 : 14;
-  const rows = ultra ? 20 : 10;
-  const cellW = ultra ? 5 : 10;
-  const cellH = ultra ? 9 : 18;
-  const grid = buildHanabiCardGrid(card, { isSelf, ultra });
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  out = rasterizeAsciiGridToCanvas(grid, cols, rows, cellW, cellH, glow, dpr);
+  out = rasterizeSceneToAsciiCanvas({
+    cssW: 112,
+    cssH: 144,
+    baseCols: 18,
+    baseRows: 14,
+    glowMode: glow,
+    drawScene: (sctx, sw, sh, t) => {
+      if (isSelf) {
+        const kCol = card.knownColor ? HAN_COLOR_META[card.knownColor].hex : '#475569';
+        const g = sctx.createRadialGradient(sw * 0.5, sh * 0.5, sw * 0.04, sw * 0.5, sh * 0.5, sw * 0.55);
+        g.addColorStop(0, kCol);
+        g.addColorStop(0.4, '#0f172a');
+        g.addColorStop(1, '#04060a');
+        sctx.fillStyle = g;
+        sctx.fillRect(0, 0, sw, sh);
+      } else {
+        const meta = HAN_COLOR_META[card.color] || HAN_COLOR_META.WHITE;
+        drawFireworkBurst(sctx, sw, sh, meta.hex, card.number || 1, t);
+      }
+    },
+    drawOverlay: (ctx, pw, ph, sc, t) => {
+      if (isSelf) {
+        const kCol = card.knownColor ? HAN_COLOR_META[card.knownColor].hex : '#64748b';
+        const kSym = card.knownColor ? SUIT_SYM[card.knownColor] || '✦' : '?';
+        const kNum = card.knownNumber !== null && card.knownNumber !== undefined ? String(card.knownNumber) : '?';
+        drawCardFrame(ctx, pw, ph, { borderColor: kCol, tier: t, scale: sc });
+        drawOverlayBadge(ctx, `${kNum} ${kSym}`, pw / 2, ph * 0.38, {
+          fontSize: 20 * sc,
+          color: kCol,
+          border: kCol,
+          align: 'center',
+          padX: 8 * sc,
+          padY: 4 * sc,
+          lineWidth: 1.6 * sc,
+        });
+        const label = card.knownColor ? HAN_COLOR_META[card.knownColor].name.toUpperCase() : 'UNKNOWN';
+        drawOverlayBanner(ctx, label, pw, ph - 25 * sc, {
+          fontSize: 10 * sc,
+          color: kCol,
+          border: kCol,
+          h: 18 * sc,
+          marginX: 6 * sc,
+          lineWidth: 1.4 * sc,
+        });
+        return;
+      }
+
+      const meta = HAN_COLOR_META[card.color] || HAN_COLOR_META.WHITE;
+      const sym = SUIT_SYM[card.color] || '✦';
+      drawCardFrame(ctx, pw, ph, { borderColor: meta.hex, accentColor: '#facc15', tier: t, scale: sc });
+      // Huge unmistakable rank + colorblind suit symbol
+      drawOverlayBadge(ctx, `${card.number}${sym}`, 7 * sc, 7 * sc, {
+        fontSize: 17 * sc,
+        color: meta.hex,
+        border: meta.hex,
+        padX: 6 * sc,
+        padY: 2.5 * sc,
+        lineWidth: 1.5 * sc,
+      });
+      if (card.knownColor || card.knownNumber !== null) {
+        const clue = `CLUE ${card.knownNumber ?? '?'}${card.knownColor ? SUIT_SYM[card.knownColor] : ''}`;
+        drawOverlayBadge(ctx, clue, pw / 2, ph - 44 * sc, {
+          fontSize: 9 * sc,
+          color: '#facc15',
+          border: '#facc15',
+          align: 'center',
+          padX: 5 * sc,
+          padY: 2 * sc,
+          lineWidth: 1.2 * sc,
+        });
+      }
+      drawOverlayBanner(ctx, `${meta.name.toUpperCase()} ${card.number}`, pw, ph - 24 * sc, {
+        fontSize: 10 * sc,
+        color: '#f8fafc',
+        border: meta.hex,
+        h: 18 * sc,
+        marginX: 6 * sc,
+        lineWidth: 1.4 * sc,
+      });
+    },
+  });
+
   fireworkCache.set(key, out);
   return out;
 }

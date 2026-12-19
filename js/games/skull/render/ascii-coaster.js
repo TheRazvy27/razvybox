@@ -1,12 +1,11 @@
 import {
-  isUltraQuality,
+  drawOverlayBadge,
+  drawOverlayBanner,
+  getQualityTier,
   LRUCanvasCache,
   onGfxQualityChange,
-  rasterizeAsciiGridToCanvas,
+  rasterizeSceneToAsciiCanvas,
 } from '../../../core/ascii-atlas.js';
-
-export const COASTER_WORLD_W = 220;
-export const COASTER_WORLD_H = 220;
 
 const coasterCache = new LRUCanvasCache();
 onGfxQualityChange(() => coasterCache.clear());
@@ -15,166 +14,146 @@ export function clearSkullCoasterCache() {
   coasterCache.clear();
 }
 
-function makeGrid(cols, rows) {
-  return Array.from({ length: rows }, () =>
-    Array.from({ length: cols }, () => ({ ch: ' ', color: '#64748b' }))
-  );
-}
-
-function putText(g, x, y, text, color) {
-  const rows = g.length;
-  const cols = g[0]?.length || 0;
-  for (let i = 0; i < text.length; i++) {
-    const cx = x + i;
-    if (cx >= 0 && cx < cols && y >= 0 && y < rows) {
-      g[y][cx] = { ch: text[i], color };
-    }
-  }
-}
-
-function drawHexMedallion(g, ringColor, innerColor) {
-  const rows = g.length;
-  const cols = g[0]?.length || 0;
-  const cx = (cols - 1) / 2;
-  const cy = (rows - 1) / 2;
-  const rx = cols * 0.45;
-  const ry = rows * 0.44;
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const dx = (x - cx) / rx;
-      const dy = (y - cy) / ry;
-      const d = Math.hypot(dx, dy);
-      if (d >= 0.88 && d <= 1.0) {
-        g[y][x] = {
-          ch: Math.abs(dx) > 0.7 ? '|' : Math.abs(dy) > 0.7 ? '=' : '*',
-          color: ringColor,
-        };
-      } else if (d >= 0.78 && d < 0.88) {
-        g[y][x] = { ch: ':', color: innerColor };
-      }
-    }
-  }
-}
-
-export function buildSkullCoasterGrid(kind, opts = {}) {
-  const ultra = opts.ultra ?? isUltraQuality();
-  const cols = ultra ? 44 : 22;
-  const rows = ultra ? 24 : 12;
-  const g = makeGrid(cols, rows);
-  const playerColor = opts.playerColor || '#f59e0b';
-  const hasRosePoint = !!opts.hasRosePoint;
-
-  if (kind === 'EMPTY') {
-    drawHexMedallion(g, hasRosePoint ? '#f472b6' : playerColor, '#334155');
-    const lbl = hasRosePoint ? '★ ROSE MAT ★' : 'COASTER MAT';
-    putText(g, Math.floor((cols - lbl.length) / 2), Math.floor(rows / 2), lbl, hasRosePoint ? '#f472b6' : '#64748b');
-    return g;
-  }
-
-  if (kind === 'BACK') {
-    drawHexMedallion(g, hasRosePoint ? '#f472b6' : '#d97706', '#78350f');
-    const cy = Math.floor(rows / 2);
-    for (let y = 3; y < rows - 3; y++) {
-      for (let x = 6; x < cols - 6; x++) {
-        const dx = (x - (cols - 1) / 2) / (cols * 0.45);
-        const dy = (y - (rows - 1) / 2) / (rows * 0.44);
-        if (Math.hypot(dx, dy) < 0.72) {
-          g[y][x] = {
-            ch: (x + y) % 2 === 0 ? '✦' : '.',
-            color: (x + y) % 3 === 0 ? '#f59e0b' : '#92400e',
-          };
-        }
-      }
-    }
-    const lbl = ultra ? '[ SEALED DISC ]' : '[SEALED]';
-    putText(g, Math.floor((cols - lbl.length) / 2), cy, lbl, '#facc15');
-    return g;
-  }
-
-  if (kind === 'FLOWER') {
-    drawHexMedallion(g, '#4ade80', '#166534');
-    const flowerArt = ultra
-      ? [
-          '       _.-✦-._       ',
-          '    .-*  ✿✿✿  *-.    ',
-          '   /  ✿ (✿✦✿) ✿  \\   ',
-          '  |  ✿✿ (\\|/) ✿✿  |  ',
-          '   \\  ✿  /|\\  ✿  /   ',
-          '    `-.  \\|/  .-`    ',
-          '       `-._.-`       ',
-          '     ~ FLOWER ~      ',
-        ]
-      : [
-          '  .-✿-.  ',
-          ' ✿(✦✿✦)✿ ',
-          '  `-|-`  ',
-          '  FLOWER ',
-        ];
-    const sy = Math.floor((rows - flowerArt.length) / 2);
-    flowerArt.forEach((line, i) => {
-      const x = Math.floor((cols - line.length) / 2);
-      for (let j = 0; j < line.length; j++) {
-        const c = line[j];
-        if (c === ' ') continue;
-        let col = '#4ade80';
-        if (c === '✿' || c === '*') col = '#f472b6';
-        else if (c === '✦') col = '#facc15';
-        putText(g, x + j, sy + i, c, col);
-      }
-    });
-    return g;
-  }
-
-  // SKULL
-  drawHexMedallion(g, '#ef4444', '#7f1d1d');
-  const skullArt = ultra
-    ? [
-        '     .---------.     ',
-        '   .\'   _   _   \'.   ',
-        '  /   ( X ) ( X )  \\ ',
-        ' |       / \\       | ',
-        ' |      (___)      | ',
-        '  \\  | | | | | |  /  ',
-        '   \'.|_|_|_|_|_|.\'   ',
-        '     !! SKULL !!     ',
-      ]
-    : [
-        '  .-----.  ',
-        ' / X   X \\ ',
-        ' |  /_\\  | ',
-        '  \\|_|_|/  ',
-        '   SKULL   ',
-      ];
-  const sy = Math.floor((rows - skullArt.length) / 2);
-  skullArt.forEach((line, i) => {
-    const x = Math.floor((cols - line.length) / 2);
-    for (let j = 0; j < line.length; j++) {
-      const c = line[j];
-      if (c === ' ') continue;
-      let col = '#f8fafc';
-      if (c === 'X' || c === '!') col = '#ef4444';
-      else if (c === '|' || c === '_') col = '#fca5a5';
-      putText(g, x + j, sy + i, c, col);
-    }
-  });
-  return g;
-}
-
 export function getCachedCoasterCanvas(kind, opts = {}) {
-  const ultra = opts.ultra ?? isUltraQuality();
+  const tier = getQualityTier();
   const hasRose = !!opts.hasRosePoint;
   const color = opts.playerColor || '#f59e0b';
   const glow = opts.glow ?? true;
-  const key = `SKL:${kind}:${ultra ? '2x' : '1x'}:${hasRose ? 'R' : 'N'}:${kind === 'EMPTY' ? color : 'C'}:${glow ? 'G' : 'F'}`;
-  let c = coasterCache.get(key);
-  if (c) return c;
-  const cols = ultra ? 44 : 22;
-  const rows = ultra ? 24 : 12;
-  const cellW = ultra ? 5 : 10;
-  const cellH = ultra ? 10 : 20;
-  const grid = buildSkullCoasterGrid(kind, { ultra, hasRosePoint: hasRose, playerColor: color });
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  c = rasterizeAsciiGridToCanvas(grid, cols, rows, cellW, cellH, glow, dpr);
-  coasterCache.set(key, c);
-  return c;
+  const key = `SKL2:${kind}:t${tier}:${hasRose ? 'R' : 'N'}:${kind === 'EMPTY' ? color : 'C'}:${glow ? 'G' : 'F'}`;
+  let out = coasterCache.get(key);
+  if (out) return out;
+
+  out = rasterizeSceneToAsciiCanvas({
+    cssW: 165,
+    cssH: 180,
+    baseCols: 22,
+    baseRows: 16,
+    glowMode: glow,
+    drawScene: (sctx, sw, sh, t) => {
+      const cx = sw * 0.5;
+      const cy = sh * 0.47;
+      const r = Math.min(sw, sh) * 0.4;
+
+      if (kind === 'EMPTY') {
+        sctx.strokeStyle = hasRose ? '#f43f5e' : color;
+        sctx.lineWidth = Math.max(2, sw * 0.04);
+        sctx.beginPath();
+        sctx.arc(cx, cy, r, 0, Math.PI * 2);
+        sctx.stroke();
+        if (hasRose) {
+          sctx.fillStyle = '#fb7185';
+          sctx.beginPath();
+          sctx.arc(cx, cy, r * 0.35, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        return;
+      }
+
+      if (kind === 'BACK') {
+        const g = sctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+        g.addColorStop(0, '#f59e0b');
+        g.addColorStop(0.6, '#78350f');
+        g.addColorStop(1, '#04060a');
+        sctx.fillStyle = g;
+        sctx.beginPath();
+        sctx.arc(cx, cy, r, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.strokeStyle = '#facc15';
+        sctx.lineWidth = Math.max(2, sw * 0.035);
+        sctx.beginPath();
+        sctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+        sctx.stroke();
+        return;
+      }
+
+      if (kind === 'FLOWER') {
+        // Ornate concentric rose / lotus petals
+        const g = sctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+        g.addColorStop(0, '#fde047');
+        g.addColorStop(0.55, '#ec4899');
+        g.addColorStop(0.88, '#4c0519');
+        g.addColorStop(1, '#04060a');
+        sctx.fillStyle = g;
+        sctx.beginPath();
+        sctx.arc(cx, cy, r, 0, Math.PI * 2);
+        sctx.fill();
+
+        const petals = t >= 2 ? 10 : 6;
+        sctx.fillStyle = '#f472b6';
+        for (let i = 0; i < petals; i++) {
+          const a = (i / petals) * Math.PI * 2;
+          sctx.beginPath();
+          sctx.arc(cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5, r * 0.32, 0, Math.PI * 2);
+          sctx.fill();
+        }
+        sctx.fillStyle = '#fef08a';
+        sctx.beginPath();
+        sctx.arc(cx, cy, r * 0.28, 0, Math.PI * 2);
+        sctx.fill();
+        return;
+      }
+
+      // SKULL: Crimson medallion with unmistakable ivory skull + hollow eye sockets
+      const g = sctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+      g.addColorStop(0, '#991b1b');
+      g.addColorStop(0.75, '#450a0a');
+      g.addColorStop(1, '#04060a');
+      sctx.fillStyle = g;
+      sctx.beginPath();
+      sctx.arc(cx, cy, r, 0, Math.PI * 2);
+      sctx.fill();
+
+      // Ivory cranium + jaw
+      sctx.fillStyle = '#f8fafc';
+      sctx.beginPath();
+      sctx.arc(cx, cy - r * 0.1, r * 0.52, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.fillRect(cx - r * 0.32, cy + r * 0.18, r * 0.64, r * 0.38);
+
+      // Dark crimson eye sockets + nose + teeth slits
+      sctx.fillStyle = '#090d16';
+      sctx.beginPath();
+      sctx.arc(cx - r * 0.2, cy - r * 0.1, r * 0.15, 0, Math.PI * 2);
+      sctx.arc(cx + r * 0.2, cy - r * 0.1, r * 0.15, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.fillStyle = '#ef4444';
+      sctx.beginPath();
+      sctx.arc(cx - r * 0.2, cy - r * 0.1, r * 0.06, 0, Math.PI * 2);
+      sctx.arc(cx + r * 0.2, cy - r * 0.1, r * 0.06, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.fillStyle = '#090d16';
+      sctx.fillRect(cx - r * 0.06, cy + r * 0.08, r * 0.12, r * 0.12);
+      for (const tx of [-0.18, 0, 0.18]) {
+        sctx.fillRect(cx + r * tx - r * 0.03, cy + r * 0.32, r * 0.06, r * 0.24);
+      }
+    },
+    drawOverlay: (ctx, pw, ph, sc) => {
+      const border = kind === 'SKULL' ? '#ef4444' : kind === 'FLOWER' ? '#f472b6' : kind === 'BACK' ? '#facc15' : color;
+      if (kind === 'EMPTY') {
+        drawOverlayBadge(ctx, hasRose ? '★ 1 PT' : 'EMPTY MAT', pw / 2, ph - 26 * sc, {
+          fontSize: 10.5 * sc,
+          color: hasRose ? '#fb7185' : '#94a3b8',
+          border,
+          align: 'center',
+          padX: 7 * sc,
+          padY: 2.5 * sc,
+          lineWidth: 1.4 * sc,
+        });
+        return;
+      }
+      const text = kind === 'SKULL' ? '☠ SKULL' : kind === 'FLOWER' ? '✿ FLOWER' : 'FACE DOWN';
+      drawOverlayBanner(ctx, text, pw, ph - 26 * sc, {
+        fontSize: 11.5 * sc,
+        color: kind === 'SKULL' ? '#fecaca' : kind === 'FLOWER' ? '#fbcfe8' : '#fef08a',
+        bg: kind === 'SKULL' ? 'rgba(69, 10, 10, 0.94)' : 'rgba(4, 6, 10, 0.92)',
+        border,
+        h: 20 * sc,
+        marginX: 10 * sc,
+        lineWidth: 1.5 * sc,
+      });
+    },
+  });
+
+  coasterCache.set(key, out);
+  return out;
 }

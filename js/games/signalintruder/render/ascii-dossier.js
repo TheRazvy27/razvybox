@@ -83,7 +83,10 @@ export function renderSignalClockCanvas({
   const baseW = large ? 13 : ultra ? 9 : 8;
   const baseH = large ? 22 : ultra ? 16 : 15;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  return rasterizeAsciiGridToCanvas(g, cols, rows, baseW, baseH, glow, dpr);
+  return rasterizeAsciiGridToCanvas(g, cols, rows, baseW, baseH, glow, dpr, {
+    cssW: large ? 380 : 250,
+    cssH: large ? 154 : 108,
+  });
 }
 
 export function renderSignalDossierCanvas({
@@ -126,5 +129,8 @@ export function renderSignalDossierCanvas({
   }
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  return rasterizeAsciiGridToCanvas(g, cols, rows, ultra ? 9 : 8, ultra ? 18 : 16, glow, dpr);
+  return rasterizeAsciiGridToCanvas(g, cols, rows, ultra ? 9 : 8, ultra ? 18 : 16, glow, dpr, {
+    cssW: 360,
+    cssH: 176,
+  });
 }

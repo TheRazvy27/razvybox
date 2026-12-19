@@ -123,14 +123,18 @@ function tileSeed(tileId) {
  */
 export function getCachedTileCanvas(tileDef, rot, glowMode, dpr = 1, abbotEnabled = true) {
   const ultra = isUltraQuality();
+  const is4x = typeof localStorage !== 'undefined' && localStorage.getItem('gamebox_gfx_quality') === 'ultra4x';
   const scale = Math.min(2, Math.max(1, dpr));
-  const key = `${tileDef.id}_${rot}_${glowMode ? 1 : 0}_${abbotEnabled ? 1 : 0}_${ultra ? '2x' : '1x'}_${scale}`;
+  const key = `${tileDef.id}_${rot}_${glowMode ? 1 : 0}_${abbotEnabled ? 1 : 0}_${is4x ? '4x' : ultra ? '2x' : '1x'}_${scale}`;
   const cached = tileCache.get(key);
   if (cached) return cached;
 
   const m = getQualityMetrics(ultra);
   const grid = generateAsciiGrid(tileDef, rot, abbotEnabled, m);
-  const out = rasterizeAsciiGridToCanvas(grid, m.cols, m.rows, m.cellW, m.cellH, glowMode, scale);
+  const out = rasterizeAsciiGridToCanvas(grid, m.cols, m.rows, m.cellW, m.cellH, glowMode, scale, {
+    cssW: TILE_PX_SIZE,
+    cssH: TILE_PX_SIZE,
+  });
 
   const ctx = out.getContext('2d');
   ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';

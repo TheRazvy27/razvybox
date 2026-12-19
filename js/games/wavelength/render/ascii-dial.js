@@ -118,7 +118,7 @@ export function renderWavelengthDialCanvas({
   const cellW = ultra ? 5 : 10;
   const cellH = ultra ? 9 : 18;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr);
+  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr, { cssW: 420, cssH: 252 });
 }
 
 export function dialCoordsToPercent(canvas, clientX, clientY) {

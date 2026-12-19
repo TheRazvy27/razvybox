@@ -990,7 +990,7 @@ code {
 .ll-tarot-canvas {
   width: 132px;
   height: 176px;
-  image-rendering: pixelated;
+  display: block;
   border-radius: 4px;
 }
 
@@ -1100,7 +1100,7 @@ code {
 .skl-coaster-canvas {
   width: 165px;
   height: 180px;
-  image-rendering: pixelated;
+  display: block;
 }
 
 .skl-stack-dots {
@@ -1152,7 +1152,7 @@ code {
 .coup-portrait-canvas {
   width: 132px;
   height: 168px;
-  image-rendering: pixelated;
+  display: block;
   border-radius: 4px;
 }
 
@@ -1562,9 +1562,16 @@ code {
 }
 
 .ig-chamber-canvas {
-  width: 156px;
-  height: 148px;
-  image-rendering: pixelated;
+  width: 132px;
+  height: 176px;
+  display: block;
+}
+
+@media (max-width: 900px) {
+  .ig-chamber-canvas {
+    width: 96px;
+    height: 132px;
+  }
 }
 
 /* =========================================================
@@ -1606,13 +1613,13 @@ code {
 .han-card-canvas {
   width: 112px;
   height: 144px;
-  image-rendering: pixelated;
+  display: block;
 }
 
 .sct-card-canvas {
   width: 84px;
   height: 152px;
-  image-rendering: pixelated;
+  display: block;
 }
 
 .sct-insert-slot {

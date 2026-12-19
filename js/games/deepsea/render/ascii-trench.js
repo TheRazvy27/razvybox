@@ -128,5 +128,6 @@ export function renderDeepSeaTrenchCanvas(state, { glow = true, frame = 0 } = {}
   const cellW = ultra ? 7 : 10;
   const cellH = ultra ? 12 : 16;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr);
+  const fixedH = Math.max(220, (state.path.length * 2 + 8) * 14);
+  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr, { cssW: 420, cssH: fixedH });
 }

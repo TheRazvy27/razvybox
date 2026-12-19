@@ -97,14 +97,18 @@ function strSeed(str) {
  */
 export function getCachedMineCardCanvas(cardDef, rot = 0, glowMode = true, dpr = 1, peekTag = null) {
   const ultra = isUltraQuality();
+  const is4x = typeof localStorage !== 'undefined' && localStorage.getItem('gamebox_gfx_quality') === 'ultra4x';
   const scale = Math.min(2, Math.max(1, dpr));
-  const key = `${cardDef.id}_${rot}_${glowMode ? 1 : 0}_${peekTag || 'none'}_${ultra ? '2x' : '1x'}_${scale}`;
+  const key = `${cardDef.id}_${rot}_${glowMode ? 1 : 0}_${peekTag || 'none'}_${is4x ? '4x' : ultra ? '2x' : '1x'}_${scale}`;
   const cached = cardCache.get(key);
   if (cached) return cached;
 
   const m = getMineMetrics(ultra);
   const grid = generateMineAsciiGrid(cardDef, rot, peekTag, m);
-  const out = rasterizeAsciiGridToCanvas(grid, m.cols, m.rows, m.cellW, m.cellH, glowMode, scale);
+  const out = rasterizeAsciiGridToCanvas(grid, m.cols, m.rows, m.cellW, m.cellH, glowMode, scale, {
+    cssW: CARD_PX_W,
+    cssH: CARD_PX_H,
+  });
 
   const ctx = out.getContext('2d');
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';

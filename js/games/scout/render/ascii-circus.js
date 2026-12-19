@@ -1,8 +1,11 @@
 import {
-  isUltraQuality,
+  drawCardFrame,
+  drawOverlayBadge,
+  drawOverlayBanner,
+  getQualityTier,
   LRUCanvasCache,
   onGfxQualityChange,
-  rasterizeAsciiGridToCanvas,
+  rasterizeSceneToAsciiCanvas,
 } from '../../../core/ascii-atlas.js';
 
 const circusCache = new LRUCanvasCache();
@@ -21,92 +24,99 @@ const NUM_COLORS = {
   10: '#fde047',
 };
 
-function makeGrid(cols, rows) {
-  return Array.from({ length: rows }, () =>
-    Array.from({ length: cols }, () => ({ ch: ' ', color: '#475569' }))
-  );
-}
-
-function putText(g, x, y, text, color) {
-  const rows = g.length;
-  const cols = g[0]?.length || 0;
-  for (let i = 0; i < text.length; i++) {
-    const cx = x + i;
-    if (cx >= 0 && cx < cols && y >= 0 && y < rows) {
-      g[y][cx] = { ch: text[i], color };
-    }
-  }
-}
-
-function drawFrame(g, borderCol) {
-  const rows = g.length;
-  const cols = g[0]?.length || 0;
-  for (let x = 0; x < cols; x++) {
-    const edge = x === 0 || x === cols - 1;
-    g[0][x] = { ch: edge ? '+' : '=', color: borderCol };
-    g[rows - 1][x] = { ch: edge ? '+' : '=', color: borderCol };
-  }
-  for (let y = 1; y < rows - 1; y++) {
-    g[y][0] = { ch: '|', color: borderCol };
-    g[y][cols - 1] = { ch: '|', color: borderCol };
-  }
-}
-
-export function buildScoutCardGrid(card, { hidden = false, selected = false, ultra = isUltraQuality() } = {}) {
-  const cols = ultra ? 20 : 10;
-  const rows = ultra ? 26 : 13;
-  const g = makeGrid(cols, rows);
-
-  if (hidden || !card || card.hidden) {
-    drawFrame(g, '#fb923c');
-    for (let y = 2; y < rows - 2; y++) {
-      for (let x = 2; x < cols - 2; x++) {
-        g[y][x] = { ch: (x + y) % 2 === 0 ? '*' : ':', color: '#7c2d12' };
-      }
-    }
-    const lbl = ultra ? 'SCOUT' : 'SCT';
-    putText(g, Math.floor((cols - lbl.length) / 2), Math.floor(rows / 2), lbl, '#facc15');
-    return g;
-  }
-
-  const topCol = NUM_COLORS[card.top] || '#f8fafc';
-  const borderCol = selected ? '#facc15' : topCol;
-  drawFrame(g, borderCol);
-
-  // Top active number (bright)
-  const topStr = `[ ${card.top} ]`;
-  putText(g, Math.floor((cols - topStr.length) / 2), ultra ? 4 : 2, topStr, topCol);
-  if (ultra) {
-    putText(g, Math.floor((cols - 5) / 2), 6, '▲ TOP', topCol);
-  }
-
-  // Subtle divider
-  const midY = Math.floor(rows / 2);
-  for (let x = 2; x < cols - 2; x++) {
-    g[midY][x] = { ch: x % 2 === 0 ? '-' : '·', color: '#334155' };
-  }
-
-  // Bottom inverted number (dimmed)
-  const botStr = `(${card.bottom})`;
-  putText(g, Math.floor((cols - botStr.length) / 2), rows - (ultra ? 5 : 3), botStr, '#64748b');
-  return g;
-}
-
 export function getCachedScoutCardCanvas(card, { hidden = false, selected = false, glow = true } = {}) {
-  const ultra = isUltraQuality();
+  const tier = getQualityTier();
   const key = hidden
-    ? `SCT:BACK:${ultra ? '2x' : '1x'}`
-    : `SCT:${card.top}:${card.bottom}:${selected ? 'S' : 'N'}:${ultra ? '2x' : '1x'}:${glow ? 'G' : 'F'}`;
+    ? `SCT2:BACK:t${tier}`
+    : `SCT2:${card.top}:${card.bottom}:${selected ? 'S' : 'N'}:t${tier}:${glow ? 'G' : 'F'}`;
   let out = circusCache.get(key);
   if (out) return out;
 
-  const cols = ultra ? 20 : 10;
-  const rows = ultra ? 26 : 13;
-  const cellW = ultra ? 5 : 10;
-  const cellH = ultra ? 7 : 14;
-  const grid = buildScoutCardGrid(card, { hidden, selected, ultra });
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  out = rasterizeAsciiGridToCanvas(grid, cols, rows, cellW, cellH, glow && !hidden, dpr);
+  const topCol = hidden ? '#fb923c' : NUM_COLORS[card.top] || '#f8fafc';
+  const botCol = hidden ? '#7c2d12' : NUM_COLORS[card.bottom] || '#64748b';
+
+  out = rasterizeSceneToAsciiCanvas({
+    cssW: 84,
+    cssH: 152,
+    baseCols: 14,
+    baseRows: 16,
+    glowMode: glow && !hidden,
+    drawScene: (sctx, sw, sh, t) => {
+      const g = sctx.createLinearGradient(0, 0, 0, sh);
+      if (hidden) {
+        g.addColorStop(0, '#9a3412');
+        g.addColorStop(0.5, '#431407');
+        g.addColorStop(1, '#9a3412');
+      } else {
+        g.addColorStop(0, topCol);
+        g.addColorStop(0.45, '#0f172a');
+        g.addColorStop(0.55, '#090d16');
+        g.addColorStop(1, '#1e293b');
+      }
+      sctx.fillStyle = g;
+      sctx.fillRect(0, 0, sw, sh);
+
+      // Circus starburst rays in center
+      sctx.strokeStyle = hidden ? '#facc15' : topCol;
+      sctx.lineWidth = Math.max(1, sw * 0.03);
+      const rays = t >= 2 ? 10 : 6;
+      for (let i = 0; i < rays; i++) {
+        const a = (i / rays) * Math.PI * 2;
+        sctx.beginPath();
+        sctx.moveTo(sw * 0.5, sh * 0.5);
+        sctx.lineTo(sw * 0.5 + Math.cos(a) * sw * 0.45, sh * 0.5 + Math.sin(a) * sh * 0.35);
+        sctx.stroke();
+      }
+    },
+    drawOverlay: (ctx, pw, ph, sc, t) => {
+      const border = selected ? '#facc15' : topCol;
+      drawCardFrame(ctx, pw, ph, { borderColor: border, accentColor: '#facc15', tier: t, scale: sc });
+      if (hidden) {
+        drawOverlayBanner(ctx, 'SCOUT', pw, ph * 0.43, {
+          fontSize: 11 * sc,
+          color: '#facc15',
+          border: '#fb923c',
+          h: 22 * sc,
+          marginX: 6 * sc,
+          lineWidth: 1.5 * sc,
+        });
+        return;
+      }
+
+      // Bright top active numeral
+      drawOverlayBadge(ctx, String(card.top), pw / 2, 12 * sc, {
+        fontSize: 24 * sc,
+        color: topCol,
+        border,
+        align: 'center',
+        padX: 10 * sc,
+        padY: 4 * sc,
+        lineWidth: 1.8 * sc,
+      });
+
+      // Center divider line
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = Math.max(1, sc);
+      ctx.beginPath();
+      ctx.moveTo(8 * sc, ph * 0.54);
+      ctx.lineTo(pw - 8 * sc, ph * 0.54);
+      ctx.stroke();
+      ctx.restore();
+
+      // Dimmed bottom inverted numeral
+      drawOverlayBadge(ctx, String(card.bottom), pw / 2, ph - 36 * sc, {
+        fontSize: 15 * sc,
+        color: '#94a3b8',
+        border: botCol,
+        align: 'center',
+        padX: 8 * sc,
+        padY: 2.5 * sc,
+        lineWidth: 1.2 * sc,
+      });
+    },
+  });
+
   circusCache.set(key, out);
   return out;
 }

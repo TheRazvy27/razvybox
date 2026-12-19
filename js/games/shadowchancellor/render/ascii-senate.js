@@ -142,5 +142,5 @@ export function renderSenateCanvas({
   const cellW = ultra ? 8 : 10;
   const cellH = ultra ? 15 : 18;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr);
+  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr, { cssW: 540, cssH: 300 });
 }

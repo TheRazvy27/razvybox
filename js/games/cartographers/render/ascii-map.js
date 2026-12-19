@@ -77,10 +77,10 @@ export function renderCartographersMapCanvas(
     }
   }
 
-  const cellW = ultra ? 8 : 15;
+  const cellW = ultra ? 8 : 16;
   const cellH = ultra ? 11 : 16;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr);
+  return rasterizeAsciiGridToCanvas(g, cols, rows, cellW, cellH, glow, dpr, { cssW: 352, cssH: 352 });
 }
 
 export function mapCoordsToCell(canvas, clientX, clientY) {
