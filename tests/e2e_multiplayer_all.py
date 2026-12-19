@@ -152,7 +152,7 @@ def open_pair(cdp):
     cdp.call("Page.enable", session_id=s2)
     cdp.call("Runtime.enable", session_id=s2)
     cdp.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": True}, session_id=s2)
-    time.sleep(0.9)
+    assert wait_for(cdp, s1, "!!document.querySelector('#hub-pick-carc')", timeout=12.0), "Hub did not load in time"
     return (ctx1, s1), (ctx2, s2)
 
 
@@ -268,19 +268,17 @@ def test_carcassonne(cdp):
             )
             assert ok, f"Carcassonne {who} PLACE_TILE failed"
 
-            # Wait for Host poll to process PLACE_TILE and push PLACE_FIGURE_OR_ACTION (or auto-advance)
-            time.sleep(1.5)
+            # Wait for Host poll (1200ms in cloud mode) to process PLACE_TILE and render PLACE_FIGURE_OR_ACTION
+            has_skip = wait_for(cdp, active_s, "!!document.querySelector('#btn-skip-action')", timeout=4.5)
             assert_not_both_waiting(cdp, s1, s2, f"Carcassonne after PLACE_TILE turn {turn_i + 1}")
 
-            # Check if still in PLACE_FIGURE_OR_ACTION on active_s; if so, place figure on even turns or click Skip on odd turns!
-            has_skip = js(cdp, active_s, "!!document.querySelector('#btn-skip-action')")
             if has_skip:
                 if turn_i % 2 == 0:
-                    # Click first figure button if available, else skip
                     js(cdp, active_s, "(document.querySelector('#action-panel .btn:not(#btn-skip-action)') || document.querySelector('#btn-skip-action')).click()")
                 else:
                     js(cdp, active_s, "document.querySelector('#btn-skip-action').click()")
-                time.sleep(1.4)
+                # Wait for next player's PLACE_TILE phase to sync
+                wait_for(cdp, other_s, "!document.querySelector('#action-panel')?.textContent.includes('Waiting for')", timeout=5.0)
                 assert_not_both_waiting(cdp, s1, s2, f"Carcassonne after figure/skip turn {turn_i + 1}")
 
             # Mid-turn Guest reload/reconnect test after turn 2!
