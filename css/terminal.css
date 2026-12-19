@@ -903,6 +903,28 @@ code {
   overflow-y: auto;
 }
 
+@media (max-width: 900px) {
+  #party-root,
+  #saboteur-root {
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .party-main-grid {
+    overflow: visible;
+  }
+  #wh-trump-host canvas,
+  #wh-trick-host canvas,
+  #wh-forehead-host canvas,
+  #wh-hand-host canvas {
+    max-width: 96px;
+    height: auto;
+  }
+  #wh-hand-host { gap: 4px !important; }
+}
+
 @media (min-width: 901px) {
   .sab-shell {
     height: 100dvh;

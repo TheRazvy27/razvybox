@@ -22,7 +22,7 @@ export class BoardViewport {
     this.panX = 0;
     this.panY = 0;
     this.zoom = 0.7;
-    this.minZoom = 0.25;
+    this.minZoom = 0.08;
     this.maxZoom = 2.6;
 
     const isSmallTouch =

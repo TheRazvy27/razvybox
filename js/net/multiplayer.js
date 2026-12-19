@@ -313,7 +313,8 @@ export class MultiplayerClient {
       if (this.callbacks.onConnectionChange) this.callbacks.onConnectionChange(false);
     }
 
-    const interval = document.hidden ? 2000 : 700;
+    const isCloud = !!(sharedServerInfo?.isCloud || this.serverInfo?.isCloud);
+    const interval = document.hidden ? (isCloud ? 3500 : 2000) : (isCloud ? 1200 : 700);
     this._schedulePoll(interval);
   }
 

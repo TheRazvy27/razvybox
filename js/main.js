@@ -662,6 +662,10 @@ function enhanceLobbyInviteControls() {
   // Also enhance Carcassonne's .lobby-invite-actions
   const carcActions = document.querySelector('.lobby-invite-actions');
   const carcUrlBox = document.getElementById('lobby-invite-url');
+  const copyLanBtn = document.getElementById('btn-copy-lan');
+  if (copyLanBtn && info?.isCloud) {
+    copyLanBtn.style.display = 'none';
+  }
   if (carcActions && carcUrlBox) {
     if (publicUrl && carcUrlBox.textContent.includes('?room=')) {
       const qIdx = carcUrlBox.textContent.indexOf('?room=');

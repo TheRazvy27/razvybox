@@ -1,0 +1,8 @@
+{
+  "name": "razvybox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/vercel-api.test.mjs"
+  }
+}

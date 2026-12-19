@@ -143,3 +143,24 @@ node tests/saboteur.test.mjs
 ```bash
 python3 tests/server.test.py
 ```
+
+**Vercel Serverless API Suite (Node.js):**
+```bash
+node tests/vercel-api.test.mjs
+```
+
+---
+
+## Vercel Deployment (Free Hobby + Upstash Redis)
+
+RazvyBox can run 24/7 on **Vercel Hobby** using **Upstash Redis** for serverless multiplayer rooms while keeping `server.py` intact for local LAN / `cloudflared` play:
+
+1. Install and authenticate the Vercel CLI: `npm install -g vercel@latest && vercel login`
+2. Link the project: `vercel link --yes --project razvybox`
+3. Provision free Upstash Redis (Frankfurt `fra1`):
+   ```bash
+   vercel integration add upstash/upstash-kv --billing-plan free --meta primaryRegion=fra1 --name razvybox-redis
+   ```
+4. Deploy to production: `vercel --prod`
+
+Static assets (`index.html`, `css/`, `js/`) are served from Vercel's CDN while `/api/*` routes through [api/index.js](api/index.js) and [api/_redis.js](api/_redis.js) using `KV_REST_API_URL` / `KV_REST_API_TOKEN` (with 6-hour room TTLs, `version`-gated `/sync` responses, and `10s`-throttled heartbeats).
