@@ -663,13 +663,16 @@ function enhanceLobbyInviteControls() {
   const carcActions = document.querySelector('.lobby-invite-actions');
   const carcUrlBox = document.getElementById('lobby-invite-url');
   const copyLanBtn = document.getElementById('btn-copy-lan');
-  if (copyLanBtn && info?.isCloud) {
+  if (copyLanBtn && info?.isCloud && copyLanBtn.style.display !== 'none') {
     copyLanBtn.style.display = 'none';
   }
   if (carcActions && carcUrlBox) {
     if (publicUrl && carcUrlBox.textContent.includes('?room=')) {
       const qIdx = carcUrlBox.textContent.indexOf('?room=');
-      carcUrlBox.textContent = `${publicUrl}/${carcUrlBox.textContent.slice(qIdx)}`;
+      const nextUrl = `${publicUrl}/${carcUrlBox.textContent.slice(qIdx)}`;
+      if (carcUrlBox.textContent !== nextUrl) {
+        carcUrlBox.textContent = nextUrl;
+      }
     }
     if (!carcActions.querySelector('.lobby-qr-btn')) {
       const qrBtn = document.createElement('button');
@@ -699,17 +702,23 @@ function initTunnelAndQrUI() {
   });
 
   let enhancing = false;
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((mutations) => {
     if (enhancing) return;
+    if (!mutations.some((m) => m.addedNodes.length > 0)) return;
     enhancing = true;
+    observer.disconnect();
     try {
       enhanceLobbyInviteControls();
     } finally {
+      observer.observe(document.body, { childList: true, subtree: false });
+      ['party-root', 'saboteur-root', 'setup-screen'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el, { childList: true, subtree: true });
+      });
       enhancing = false;
     }
   });
   observer.observe(document.body, { childList: true, subtree: false });
-  // Also watch game roots for lobby renders
   ['party-root', 'saboteur-root', 'setup-screen'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) observer.observe(el, { childList: true, subtree: true });
