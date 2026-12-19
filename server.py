@@ -116,6 +116,15 @@ def find_client_in_room(room, token):
     return None
 
 
+def notify_room_wake(room, payload):
+    """Must be called while holding ROOMS_LOCK. Never include secrets in payload."""
+    room["wakeId"] = room.get("wakeId", 0) + 1
+    room["lastWake"] = str(payload or "update")
+    cond = room.get("cond")
+    if cond is not None:
+        cond.notify_all()
+
+
 class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -161,6 +170,11 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
 
         if path == "/api/server-info":
             self.send_json(200, get_server_info_payload(self))
+            return
+
+        m_ev = re.match(r"^/api/rooms/([A-Z0-9]+)/events$", path)
+        if m_ev:
+            self.handle_events(m_ev.group(1), urllib.parse.parse_qs(parsed.query))
             return
 
         m = re.match(r"^/api/rooms/([A-Z0-9]+)/sync$", path)
@@ -323,6 +337,9 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                 "spectators": [],
                 "config": default_config,
                 "seats": default_seats,
+                "cond": threading.Condition(ROOMS_LOCK),
+                "wakeId": 0,
+                "lastWake": "",
             }
             ROOMS[code] = room
             lobby = sanitize_lobby(room)
@@ -379,6 +396,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                         seat["name"] = name
                         seat["clientToken"] = token
                         seat["lastSeen"] = now
+                        notify_room_wake(room, f"join:{seat['seatIndex']}")
                         self.send_json(200, {
                             "roomCode": code,
                             "gameId": room.get("gameId", "carcassonne"),
@@ -414,6 +432,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                         "lastSeen": now,
                     }
                     room["seats"].append(new_seat)
+                    notify_room_wake(room, f"join:{new_seat['seatIndex']}")
                     self.send_json(200, {
                         "roomCode": code,
                         "gameId": gid,
@@ -533,6 +552,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                         if not taken:
                             seat["colorIndex"] = new_c
 
+            notify_room_wake(room, f"lobby:{int(time.time() * 1000)}")
             self.send_json(200, {"ok": True, "lobby": sanitize_lobby(room)})
 
     def handle_start(self, code, body):
@@ -555,6 +575,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
             room["version"] = 1
             room["actionQueue"] = []
             room["lastActivity"] = time.time()
+            notify_room_wake(room, f"start:{room['version']}")
             self.send_json(200, {"ok": True, "version": room["version"], "lobby": sanitize_lobby(room)})
 
     def handle_action(self, code, body):
@@ -578,6 +599,7 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
                 "action": action,
                 "timestamp": time.time(),
             })
+            notify_room_wake(room, f"action:{seq}")
             self.send_json(200, {"ok": True, "seq": seq})
 
     def handle_state(self, code, body):
@@ -607,7 +629,57 @@ class CarcassonneHandler(http.server.SimpleHTTPRequestHandler):
             if last_seq > room["lastProcessedSeq"]:
                 room["lastProcessedSeq"] = last_seq
                 room["actionQueue"] = [a for a in room["actionQueue"] if a["seq"] > last_seq]
+            notify_room_wake(room, f"state:{room['version']}")
             self.send_json(200, {"ok": True, "version": room["version"]})
+
+    def handle_events(self, code, query):
+        token = (query.get("token") or [""])[0]
+        with ROOMS_LOCK:
+            room = ROOMS.get(code)
+            if not room:
+                self.send_json(404, {"error": "Room not found"})
+                return
+            caller = find_client_in_room(room, token)
+            if not caller:
+                self.send_json(403, {"error": "Unauthorized"})
+                return
+            cond = room["cond"]
+            last_seen_wake = room["wakeId"]
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-store, no-transform")
+        self.send_header("Connection", "close")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        self.close_connection = True
+
+        try:
+            self.wfile.write(b"retry: 500\nevent: connected\ndata: ok\n\n")
+            self.wfile.flush()
+            deadline = time.time() + 240.0
+            while time.time() < deadline:
+                with ROOMS_LOCK:
+                    if code not in ROOMS:
+                        break
+                    if room["wakeId"] == last_seen_wake:
+                        cond.wait(timeout=20.0)
+                    if code not in ROOMS:
+                        break
+                    if room["wakeId"] > last_seen_wake:
+                        last_seen_wake = room["wakeId"]
+                        payload = room["lastWake"] or "update"
+                    else:
+                        payload = None
+                if payload is not None:
+                    msg = f"event: wake\ndata: {payload}\n\n".encode("utf-8")
+                    self.wfile.write(msg)
+                    self.wfile.flush()
+                else:
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
 
     def handle_sync(self, code, query):
         token = (query.get("token") or [""])[0]

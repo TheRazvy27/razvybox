@@ -83,8 +83,8 @@ export class SaboteurUI {
         const ok = executeSaboteurValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
           this.mp.saveHostState('saboteur', this.state);
-          await this.mp.pushState(sanitizeSaboteurStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeSaboteurStateForNetwork(this.state), item.seq);
         }
       },
       onRemoteState: (data, status) => {

@@ -77,8 +77,8 @@ export class WavelengthUI {
         if (!this.state) return;
         const ok = executeWavelengthValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeWavelengthStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeWavelengthStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

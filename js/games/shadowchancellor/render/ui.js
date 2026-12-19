@@ -157,8 +157,8 @@ export class ShadowChancellorUI {
         const ok = executeShadowChancellorValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
           this.mp.saveHostState('shadowchancellor', this.state);
-          await this.mp.pushState(sanitizeShadowChancellorStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeShadowChancellorStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

@@ -156,8 +156,8 @@ export class SignalIntruderUI {
         if (!this.state) return;
         const ok = executeSignalIntruderValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeSignalIntruderStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeSignalIntruderStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

@@ -69,8 +69,8 @@ export class IncanGoldUI {
         if (!this.state) return;
         const ok = executeIncanGoldValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeIncanGoldStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeIncanGoldStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

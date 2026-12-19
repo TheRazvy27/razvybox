@@ -4,9 +4,11 @@ import {
   hsetWithTtl,
   MissingRedisCredentialsError,
   pairsToObject,
+  publishRoomWake,
   redisCommand,
   redisPipeline,
 } from './_redis.js';
+import { handleRoomEvents } from './events.js';
 
 const ROOM_TTL_SECONDS = 6 * 3600;
 const ROOM_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -306,6 +308,7 @@ async function handleJoin(code, req, res) {
           ['HSET', kHb(code), token, String(now)],
           ['EXPIRE', kHb(code), ROOM_TTL_SECONDS],
         ]);
+        await publishRoomWake(code, `join:${seat.seatIndex}`);
         return sendJson(res, 200, {
           roomCode: code,
           gameId: meta.gameId,
@@ -344,6 +347,7 @@ async function handleJoin(code, req, res) {
         ['HSET', kHb(code), token, String(now)],
         ['EXPIRE', kHb(code), ROOM_TTL_SECONDS],
       ]);
+      await publishRoomWake(code, `join:${newSeat.seatIndex}`);
       return sendJson(res, 200, {
         roomCode: code,
         gameId: meta.gameId,
@@ -507,6 +511,7 @@ async function handleLobby(code, req, res) {
 
   if (Object.keys(updates).length > 0) {
     await hsetWithTtl(kMeta(code), updates, ROOM_TTL_SECONDS);
+    await publishRoomWake(code, `lobby:${Date.now()}`);
   }
   return sendJson(res, 200, { ok: true, lobby: sanitizeLobby(meta, hbMap) });
 }
@@ -546,6 +551,7 @@ async function handleStart(code, req, res) {
   const nextVersion = Number(verRes?.result || 1);
   meta.status = 'PLAYING';
   meta.version = nextVersion;
+  await publishRoomWake(code, `start:${nextVersion}`);
   return sendJson(res, 200, { ok: true, version: nextVersion, lobby: sanitizeLobby(meta, hbMap) });
 }
 
@@ -576,6 +582,7 @@ async function handleAction(code, req, res) {
     ['EXPIRE', kActions(code), ROOM_TTL_SECONDS],
     ['EXPIRE', kMeta(code), ROOM_TTL_SECONDS],
   ]);
+  await publishRoomWake(code, `action:${seq}`);
 
   return sendJson(res, 200, { ok: true, seq });
 }
@@ -609,6 +616,7 @@ async function handleState(code, req, res) {
 
   const results = await redisPipeline(cmds);
   const nextVersion = Number(results[2]?.result || 1);
+  await publishRoomWake(code, `state:${nextVersion}`);
   return sendJson(res, 200, { ok: true, version: nextVersion });
 }
 
@@ -710,6 +718,11 @@ export default async function handler(req, res) {
 
     if (method === 'POST' && pathname === '/api/rooms') {
       return await handleCreateRoom(req, res);
+    }
+
+    const eventsMatch = pathname.match(/^\/api\/rooms\/([A-Z0-9]+)\/events$/);
+    if (method === 'GET' && eventsMatch) {
+      return await handleRoomEvents(req, res, eventsMatch[1]);
     }
 
     const syncMatch = pathname.match(/^\/api\/rooms\/([A-Z0-9]+)\/sync$/);

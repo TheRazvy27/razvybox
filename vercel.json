@@ -1,5 +1,11 @@
 {
+  "functions": {
+    "api/events.js": {
+      "maxDuration": 300
+    }
+  },
   "rewrites": [
+    { "source": "/api/rooms/:code/events", "destination": "/api/events.js" },
     { "source": "/api/(.*)", "destination": "/api/index.js" }
   ],
   "headers": [

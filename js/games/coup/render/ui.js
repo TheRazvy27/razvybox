@@ -92,8 +92,8 @@ export class CoupUI {
         const ok = executeCoupValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
           this.mp.saveHostState('coup', this.state);
-          await this.mp.pushState(sanitizeCoupStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeCoupStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

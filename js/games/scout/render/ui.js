@@ -72,8 +72,8 @@ export class ScoutUI {
         if (!this.state) return;
         const ok = executeScoutValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeScoutStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeScoutStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

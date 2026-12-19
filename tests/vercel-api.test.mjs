@@ -189,7 +189,52 @@ async function run() {
   const guestAfterStress = await invoke('GET', `/api/rooms/${code}/sync?token=${guestTok}&sinceVersion=0`);
   assert.equal(guestAfterStress.json.privateState.secret, 'guestOnly', 'Guest still gets only guestOnly secret');
 
-  // 9. Missing Redis credentials on Vercel returns 503
+  // 9. SSE wake stream (/api/rooms/:code/events): auth check + instant wakeup on lobby/action/state + zero secret leaks
+  const sseUnauth = await invoke('GET', `/api/rooms/${code}/events?token=bogus-token`);
+  assert.equal(sseUnauth.status, 403, 'SSE rejects invalid token');
+
+  const { EventEmitter } = await import('node:events');
+  const { handleRoomEvents } = await import('../api/events.js');
+  const sseChunks = [];
+  const sseReq = new EventEmitter();
+  sseReq.method = 'GET';
+  sseReq.url = `/api/rooms/${code}/events?token=${encodeURIComponent(guestTok)}`;
+  sseReq.headers = { host: 'razvybox.vercel.app', 'x-forwarded-proto': 'https' };
+  const sseHeaders = {};
+  const sseRes = {
+    statusCode: 200,
+    headersSent: false,
+    writableEnded: false,
+    setHeader(k, v) { sseHeaders[k.toLowerCase()] = v; },
+    flushHeaders() { this.headersSent = true; },
+    write(chunk) { sseChunks.push(String(chunk)); return true; },
+    end(chunk) { if (chunk) sseChunks.push(String(chunk)); this.writableEnded = true; },
+  };
+  const ssePromise = handleRoomEvents(sseReq, sseRes, code, 2000);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(sseRes.statusCode, 200);
+  assert.ok(String(sseHeaders['content-type'] || '').includes('text/event-stream'));
+
+  await invoke('POST', `/api/rooms/${code}/lobby`, { clientToken: hostTok, config: { scheduleType: '1-8-1' } });
+  await invoke('POST', `/api/rooms/${code}/action`, { clientToken: guestTok, action: { type: 'PLAY_CARD', payload: { cardId: 'TOP_SECRET_CARD' } } });
+  await invoke('POST', `/api/rooms/${code}/state`, {
+    clientToken: hostTok,
+    publicState: { gameId: 'whist', phase: 'PLAY_TRICK' },
+    privateBySeat: { 0: { secret: 'SUPER_SECRET_HOST' }, 1: { secret: 'SUPER_SECRET_GUEST' } },
+    lastProcessedSeq: 1,
+  });
+  await new Promise((r) => setTimeout(r, 40));
+  sseReq.emit('close');
+  await ssePromise;
+
+  const sseAll = sseChunks.join('');
+  assert.ok(sseAll.includes('event: connected'), 'SSE sent connected event');
+  assert.ok(sseAll.includes('event: wake\ndata: lobby:'), 'SSE woke on lobby update');
+  assert.ok(sseAll.includes('event: wake\ndata: action:'), 'SSE woke on action update');
+  assert.ok(sseAll.includes('event: wake\ndata: state:'), 'SSE woke on state update');
+  assert.ok(!sseAll.includes('SUPER_SECRET_HOST') && !sseAll.includes('SUPER_SECRET_GUEST') && !sseAll.includes('TOP_SECRET_CARD'), 'Zero secrets in SSE payload');
+
+  // 10. Missing Redis credentials on Vercel returns 503
   const prevVercel = process.env.VERCEL;
   process.env.VERCEL = '1';
   try {
@@ -200,7 +245,7 @@ async function run() {
     else process.env.VERCEL = prevVercel;
   }
 
-  console.log('Vercel API Tests: 8 passed, 0 failed');
+  console.log('Vercel API Tests: 9 passed, 0 failed');
 }
 
 run().catch((err) => {

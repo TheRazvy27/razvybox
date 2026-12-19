@@ -69,8 +69,8 @@ export class SplendorUI {
         if (!this.state) return;
         const ok = executeSplendorValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeSplendorStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeSplendorStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

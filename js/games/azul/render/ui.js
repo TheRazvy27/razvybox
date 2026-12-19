@@ -70,8 +70,8 @@ export class AzulUI {
         if (!this.state) return;
         const ok = executeAzulValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeAzulStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeAzulStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

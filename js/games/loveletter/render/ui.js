@@ -81,8 +81,8 @@ export class LoveLetterUI {
         if (!this.state) return;
         const ok = executeLoveLetterValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeLoveLetterStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeLoveLetterStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

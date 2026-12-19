@@ -68,8 +68,8 @@ export class DeepSeaUI {
         if (!this.state) return;
         const ok = executeDeepSeaValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeDeepSeaStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeDeepSeaStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

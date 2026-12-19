@@ -71,8 +71,8 @@ export class HanabiUI {
         if (!this.state) return;
         const ok = executeHanabiValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeHanabiStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeHanabiStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

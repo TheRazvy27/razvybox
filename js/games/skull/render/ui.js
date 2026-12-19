@@ -72,8 +72,8 @@ export class SkullUI {
         if (!this.state) return;
         const ok = executeSkullValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeSkullStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeSkullStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

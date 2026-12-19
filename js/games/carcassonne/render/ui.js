@@ -109,10 +109,10 @@ export class CarcassonneUI {
         if (!this.state) return;
         const ok = executeValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState({ state: sanitizeStateForNetwork(this.state) }, item.seq);
           this.mp.saveHostState('carcassonne', serializeState(this.state));
           saveAutosave(this.state, 'carcassonne');
           this.refreshUI();
+          await this.mp.pushState({ state: sanitizeStateForNetwork(this.state) }, item.seq);
         }
       },
       onRemoteState: (data, status) => {
@@ -279,6 +279,7 @@ export class CarcassonneUI {
 
       const dot = document.createElement('span');
       dot.className = `presence-dot ${s.connected ? 'online' : 'offline'}`;
+      dot.dataset.seatIndex = String(s.seatIndex);
 
       const colorBox = document.createElement('span');
       colorBox.className = 'color-dot';
@@ -290,12 +291,21 @@ export class CarcassonneUI {
         nameInput.type = 'text';
         nameInput.value = s.name;
         nameInput.style.flex = '1';
-        nameInput.addEventListener('change', () => {
+        let nameDebounce = null;
+        const sendName = () => {
           if (isHost) {
             this.mp.updateLobby({ seatUpdate: { seatIndex: s.seatIndex, name: nameInput.value } });
           } else if (isMine) {
             this.mp.updateLobby({ name: nameInput.value });
           }
+        };
+        nameInput.addEventListener('input', () => {
+          if (nameDebounce) clearTimeout(nameDebounce);
+          nameDebounce = setTimeout(sendName, 300);
+        });
+        nameInput.addEventListener('change', () => {
+          if (nameDebounce) clearTimeout(nameDebounce);
+          sendName();
         });
         row.append(dot, colorBox, nameInput);
 
@@ -771,6 +781,7 @@ export class CarcassonneUI {
           this.refreshUI();
         }
       } else {
+        if (this.mp.pendingAction) return;
         this.viewport.selectedGhost = null;
         this.mp.submitAction(type, payload);
         this.activeRot = 0;

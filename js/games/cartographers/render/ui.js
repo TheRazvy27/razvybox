@@ -87,8 +87,8 @@ export class CartographersUI {
         if (!this.state) return;
         const ok = executeCartographersValidatedAction(this.state, item.seatIndex, item.action);
         if (ok) {
-          await this.mp.pushState(sanitizeCartographersStateForNetwork(this.state), item.seq);
           this.renderGame();
+          await this.mp.pushState(sanitizeCartographersStateForNetwork(this.state), item.seq);
           this.maybeScheduleBot();
         }
       },

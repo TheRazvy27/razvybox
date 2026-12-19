@@ -289,6 +289,58 @@ class ServerMultiplayerTests(unittest.TestCase):
             self.assertEqual(stop2["tunnelStatus"], "offline")
             self.assertIsNone(stop2["publicUrl"])
 
+    def test_sse_events_wakeup_and_no_secrets(self):
+        _, _, raw = self._req("/api/rooms", method="POST", body={"name": "SSEHost", "gameId": "carcassonne"})
+        created = json.loads(raw)
+        code = created["roomCode"]
+        host_token = created["hostToken"]
+
+        _, _, raw_j = self._req(f"/api/rooms/{code}/join", method="POST", body={"name": "SSEGuest"})
+        guest_token = json.loads(raw_j)["clientToken"]
+
+        # Unauthorized token rejected
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._req(f"/api/rooms/{code}/events?token=invalid")
+        self.assertEqual(ctx.exception.code, 403)
+
+        # Open streaming SSE connection in background thread
+        received = []
+        ready = threading.Event()
+        done = threading.Event()
+
+        def reader():
+            req = urllib.request.Request(f"{self.base_url}/api/rooms/{code}/events?token={guest_token}")
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertIn("text/event-stream", resp.headers.get("Content-Type", ""))
+                while not done.is_set():
+                    line = resp.readline()
+                    if not line:
+                        break
+                    text = line.decode("utf-8", errors="ignore")
+                    received.append(text)
+                    if "event: connected" in text:
+                        ready.set()
+                    if "data: state:" in text:
+                        done.set()
+                        break
+
+        t = threading.Thread(target=reader, daemon=True)
+        t.start()
+        self.assertTrue(ready.wait(timeout=3.0), "SSE stream did not connect")
+
+        self._req(f"/api/rooms/{code}/lobby", method="POST", body={"clientToken": host_token, "config": {"seed": "sse"}})
+        self._req(f"/api/rooms/{code}/action", method="POST", body={"clientToken": guest_token, "action": {"type": "SKIP_FIGURE", "payload": {"secret": "NO_LEAK"}}})
+        self._req(f"/api/rooms/{code}/state", method="POST", body={"clientToken": host_token, "publicState": {"v": 1}, "privateBySeat": {"0": {"secret": "HOST_ONLY"}}, "lastProcessedSeq": 1})
+
+        self.assertTrue(done.wait(timeout=3.0), "SSE stream did not receive state wake")
+        t.join(timeout=2.0)
+        joined = "".join(received)
+        self.assertIn("data: lobby:", joined)
+        self.assertIn("data: action:", joined)
+        self.assertIn("data: state:", joined)
+        self.assertNotIn("HOST_ONLY", joined)
+        self.assertNotIn("NO_LEAK", joined)
+
 
 if __name__ == "__main__":
     unittest.main()

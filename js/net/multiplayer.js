@@ -82,6 +82,51 @@ export function onTunnelStatusChange(fn) {
   return () => tunnelListeners.delete(fn);
 }
 
+function computeLobbySignature(lobby) {
+  if (!lobby) return '';
+  return JSON.stringify({
+    roomCode: lobby.roomCode || '',
+    gameId: lobby.gameId || '',
+    status: lobby.status || '',
+    config: lobby.config || null,
+    seats: (lobby.seats || []).map((s) => ({
+      seatIndex: s.seatIndex,
+      name: s.name,
+      colorIndex: s.colorIndex,
+      isBot: !!s.isBot,
+      claimed: !!s.claimed,
+    })),
+  });
+}
+
+function computePresenceSignature(lobby) {
+  if (!lobby || !Array.isArray(lobby.seats)) return '';
+  return lobby.seats.map((s) => (s.connected ? '1' : '0')).join('');
+}
+
+function isEditableElementFocused() {
+  if (typeof document === 'undefined') return false;
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT' && !el.readOnly && el.type !== 'checkbox' && el.type !== 'radio' && el.type !== 'button') {
+    return true;
+  }
+  return false;
+}
+
+function patchPresenceDotsInPlace(seats) {
+  if (typeof document === 'undefined' || !Array.isArray(seats)) return;
+  for (const s of seats) {
+    const dots = document.querySelectorAll(`.presence-dot[data-seat-index="${s.seatIndex}"]`);
+    dots.forEach((dot) => {
+      dot.classList.toggle('online', !!s.connected);
+      dot.classList.toggle('offline', !s.connected);
+    });
+  }
+}
+
 export class MultiplayerClient {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -96,15 +141,25 @@ export class MultiplayerClient {
     this.version = 0;
     this.lastSeq = 0;
     this.connected = false;
+    this.pendingAction = false;
     this._pollTimer = null;
+    this._pollInFlight = false;
+    this._pollQueued = false;
     this._stopped = true;
+    this._eventSource = null;
+    this._sseOpen = false;
+    this._sseReconnectTimer = null;
+    this._lastLobbySig = '';
+    this._lastPresenceSig = '';
+    this._deferredLobby = null;
+    this._blurBoundEl = null;
     this._pendingPush = null;
     this._pushDraining = false;
     this._pushWaiters = [];
     this._actionWatchdogTimer = null;
     this._forceResyncNextPoll = false;
     this._onVisChange = () => {
-      if (!this._stopped) this._schedulePoll(100);
+      if (!this._stopped) this.syncNow();
     };
   }
 
@@ -255,9 +310,71 @@ export class MultiplayerClient {
       }
       this.lobby = data.lobby;
       this.gameId = data.lobby.gameId || this.gameId;
-      if (this.callbacks.onLobbyUpdate) this.callbacks.onLobbyUpdate(data.lobby);
+      this._handleIncomingLobby(data.lobby);
     }
     return data;
+  }
+
+  _handleIncomingLobby(lobby) {
+    if (!lobby) return;
+    const nextSig = computeLobbySignature(lobby);
+    const nextPres = computePresenceSignature(lobby);
+
+    if (nextSig !== this._lastLobbySig) {
+      if (isEditableElementFocused()) {
+        // Never destroy an actively focused <input>/<textarea>/<select> while user is typing
+        this._deferredLobby = lobby;
+        const active = document.activeElement;
+        if (active && this._blurBoundEl !== active) {
+          this._blurBoundEl = active;
+          active.addEventListener(
+            'blur',
+            () => {
+              this._blurBoundEl = null;
+              const pending = this._deferredLobby;
+              this._deferredLobby = null;
+              if (pending && !this._stopped) {
+                this._handleIncomingLobby(pending);
+              }
+            },
+            { once: true }
+          );
+        }
+      } else {
+        this._deferredLobby = null;
+        this._lastLobbySig = nextSig;
+        this._lastPresenceSig = nextPres;
+        if (this.callbacks.onLobbyUpdate) this.callbacks.onLobbyUpdate(lobby);
+        return;
+      }
+    }
+
+    if (nextPres !== this._lastPresenceSig) {
+      this._lastPresenceSig = nextPres;
+      patchPresenceDotsInPlace(lobby.seats);
+      if (this.callbacks.onPresenceUpdate) this.callbacks.onPresenceUpdate(lobby.seats);
+    }
+  }
+
+  _setPendingAction(flag) {
+    if (this.pendingAction === flag) return;
+    this.pendingAction = flag;
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('#mp-status-pill, [id$="-conn-pill"]').forEach((el) => {
+        if (flag) {
+          if (!el.dataset.prevText) el.dataset.prevText = el.textContent;
+          el.textContent = 'Sending...';
+          el.classList.add('sending');
+        } else {
+          if (el.dataset.prevText) {
+            el.textContent = el.dataset.prevText;
+            delete el.dataset.prevText;
+          }
+          el.classList.remove('sending');
+        }
+      });
+    }
+    if (this.callbacks.onPendingChange) this.callbacks.onPendingChange(flag);
   }
 
   /**
@@ -283,24 +400,33 @@ export class MultiplayerClient {
   async submitAction(type, payload = {}) {
     if (!this.roomCode || !this.clientToken) return null;
     const versionBefore = this.version;
-    const res = await fetch(`/api/rooms/${this.roomCode}/action`, {
-      method: 'POST',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        clientToken: this.clientToken,
-        action: { type, payload },
-      }),
-    });
-    const data = await res.json();
+    if (this.role !== 'host') this._setPendingAction(true);
+    let data = null;
+    try {
+      const res = await fetch(`/api/rooms/${this.roomCode}/action`, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientToken: this.clientToken,
+          action: { type, payload },
+        }),
+      });
+      data = await res.json();
+      if (!res.ok) this._setPendingAction(false);
+    } catch {
+      this._setPendingAction(false);
+      return null;
+    }
     // Guest action watchdog: if no state bump arrives within 2.5s, force an immediate re-sync
     if (this.role !== 'host' && !this._stopped) {
       if (this._actionWatchdogTimer) clearTimeout(this._actionWatchdogTimer);
       this._actionWatchdogTimer = setTimeout(() => {
         this._actionWatchdogTimer = null;
+        this._setPendingAction(false);
         if (!this._stopped && this.version === versionBefore) {
           this._forceResyncNextPoll = true;
-          this._schedulePoll(20);
+          this.syncNow();
         }
       }, 2500);
     }
@@ -369,18 +495,88 @@ export class MultiplayerClient {
 
   startPolling() {
     this._stopped = false;
+    this._lastLobbySig = computeLobbySignature(this.lobby);
+    this._lastPresenceSig = computePresenceSignature(this.lobby);
     document.addEventListener('visibilitychange', this._onVisChange);
+    this._connectEventSource();
     this._schedulePoll(50);
   }
 
   stopPolling() {
     this._stopped = true;
+    this._setPendingAction(false);
     if (this._pollTimer) clearTimeout(this._pollTimer);
     this._pollTimer = null;
     if (this._actionWatchdogTimer) clearTimeout(this._actionWatchdogTimer);
     this._actionWatchdogTimer = null;
+    if (this._sseReconnectTimer) clearTimeout(this._sseReconnectTimer);
+    this._sseReconnectTimer = null;
+    this._closeEventSource();
     this._pendingPush = null;
+    this._deferredLobby = null;
+    this._blurBoundEl = null;
     document.removeEventListener('visibilitychange', this._onVisChange);
+  }
+
+  _closeEventSource() {
+    this._sseOpen = false;
+    if (this._eventSource) {
+      try {
+        this._eventSource.close();
+      } catch {
+        // ignore
+      }
+      this._eventSource = null;
+    }
+  }
+
+  _connectEventSource() {
+    if (this._stopped || !this.roomCode || !this.clientToken) return;
+    if (typeof EventSource === 'undefined') return;
+    this._closeEventSource();
+    const url = `/api/rooms/${this.roomCode}/events?token=${encodeURIComponent(this.clientToken)}`;
+    try {
+      const es = new EventSource(url);
+      this._eventSource = es;
+      es.onopen = () => {
+        if (this._stopped || this._eventSource !== es) return;
+        this._sseOpen = true;
+        // Reschedule safety poll to 10s now that SSE push is active
+        this._schedulePoll(10000);
+      };
+      es.addEventListener('wake', () => {
+        if (this._stopped || this._eventSource !== es) return;
+        this.syncNow();
+      });
+      es.onerror = () => {
+        if (this._stopped || this._eventSource !== es) return;
+        this._sseOpen = false;
+        // Fall back to standard polling immediately while EventSource reconnects
+        const isCloud = !!(sharedServerInfo?.isCloud || this.serverInfo?.isCloud);
+        this._schedulePoll(isCloud ? 1200 : 700);
+        if (es.readyState === EventSource.CLOSED && !this._sseReconnectTimer) {
+          this._sseReconnectTimer = setTimeout(() => {
+            this._sseReconnectTimer = null;
+            if (!this._stopped) this._connectEventSource();
+          }, 1500);
+        }
+      };
+    } catch {
+      this._sseOpen = false;
+    }
+  }
+
+  syncNow() {
+    if (this._stopped || !this.roomCode) return;
+    if (this._pollInFlight) {
+      this._pollQueued = true;
+      return;
+    }
+    if (this._pollTimer) {
+      clearTimeout(this._pollTimer);
+      this._pollTimer = null;
+    }
+    this._pollOnce();
   }
 
   _schedulePoll(delayMs) {
@@ -391,6 +587,11 @@ export class MultiplayerClient {
 
   async _pollOnce() {
     if (this._stopped || !this.roomCode) return;
+    if (this._pollInFlight) {
+      this._pollQueued = true;
+      return;
+    }
+    this._pollInFlight = true;
     try {
       const reqVersion = this._forceResyncNextPoll ? 0 : this.version;
       this._forceResyncNextPoll = false;
@@ -407,7 +608,7 @@ export class MultiplayerClient {
         }
         this.lobby = data.lobby;
         if (data.gameId) this.gameId = data.gameId;
-        if (this.callbacks.onLobbyUpdate) this.callbacks.onLobbyUpdate(data.lobby);
+        this._handleIncomingLobby(data.lobby);
 
         if (this.role === 'host' && Array.isArray(data.actions) && data.actions.length > 0) {
           for (const item of data.actions) {
@@ -422,6 +623,11 @@ export class MultiplayerClient {
 
         if (this.role !== 'host' && data.changed) {
           this.version = data.version;
+          if (this._actionWatchdogTimer) {
+            clearTimeout(this._actionWatchdogTimer);
+            this._actionWatchdogTimer = null;
+          }
+          this._setPendingAction(false);
           if (this.callbacks.onRemoteState) {
             this.callbacks.onRemoteState(data, data.status);
           }
@@ -430,10 +636,22 @@ export class MultiplayerClient {
     } catch {
       this.connected = false;
       if (this.callbacks.onConnectionChange) this.callbacks.onConnectionChange(false);
+    } finally {
+      this._pollInFlight = false;
+    }
+
+    if (this._pollQueued && !this._stopped) {
+      this._pollQueued = false;
+      this._pollOnce();
+      return;
     }
 
     const isCloud = !!(sharedServerInfo?.isCloud || this.serverInfo?.isCloud);
-    const interval = document.hidden ? (isCloud ? 3500 : 2000) : (isCloud ? 1200 : 700);
+    const interval = this._sseOpen
+      ? 10000
+      : document.hidden
+        ? (isCloud ? 3500 : 2000)
+        : (isCloud ? 1200 : 700);
     this._schedulePoll(interval);
   }
 

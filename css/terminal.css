@@ -1719,3 +1719,11 @@ code {
   border-radius: 8px;
   display: inline-flex;
 }
+
+#mp-status-pill.sending,
+.conn-pill.sending,
+.mp-status-pill.sending {
+  border-color: var(--gold, #facc15);
+  color: var(--gold, #facc15);
+  opacity: 0.9;
+}

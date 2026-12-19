@@ -1,7 +1,16 @@
+import { EventEmitter } from 'node:events';
+
 /**
- * Zero-dependency Upstash Redis REST client with atomic hash/counter operations
- * and an in-memory fallback for local unit tests.
+ * Zero-dependency Upstash Redis REST client with atomic hash/counter operations,
+ * lightweight Pub/Sub wake notifications, and an in-memory fallback for local unit tests.
  */
+
+export const roomWakeBus = new EventEmitter();
+roomWakeBus.setMaxListeners(0);
+
+export function roomWakeChannel(code) {
+  return `room:${String(code || '').toUpperCase()}:wake`;
+}
 
 export class MissingRedisCredentialsError extends Error {
   constructor(msg = 'Upstash Redis REST credentials are not configured') {
@@ -102,6 +111,10 @@ function runMemCommand(cmd) {
     }
     return out;
   }
+  if (op === 'PUBLISH') {
+    roomWakeBus.emit(String(cmd[1]), String(cmd[2] ?? ''));
+    return 1;
+  }
   throw new Error(`Unsupported in-memory Redis op: ${op}`);
 }
 
@@ -188,4 +201,121 @@ export async function hsetWithTtl(key, fieldMap, ttlSeconds = 21600) {
 
 export function clearMemoryRedisForTests() {
   memStore.clear();
+}
+
+/**
+ * Emit a lightweight room wake signal (NEVER include secrets/private state).
+ * Fires both the in-process EventEmitter fast-path (<5ms on same instance) and Upstash Redis PUBLISH.
+ */
+export async function publishRoomWake(code, payload) {
+  const channel = roomWakeChannel(code);
+  const msg = String(payload || 'update');
+  roomWakeBus.emit(channel, msg);
+  try {
+    const cfg = getRedisConfig();
+    if (!cfg) return;
+    await fetch(cfg.url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(['PUBLISH', channel, msg]),
+    });
+  } catch {
+    // Best-effort pub/sub; polling safety net remains active
+  }
+}
+
+/**
+ * Subscribe to room wake events via both in-process EventEmitter (fast path)
+ * and Upstash Redis REST /subscribe SSE stream (cross-instance).
+ * Returns a cleanup function.
+ */
+export function subscribeRoomWake(code, onWake, abortSignal) {
+  const channel = roomWakeChannel(code);
+  let lastMsg = '';
+  let lastAt = 0;
+
+  const deliver = (msg) => {
+    const text = String(msg || 'update').replace(/[\r\n]+/g, ' ').trim();
+    if (!text) return;
+    const now = Date.now();
+    if (text === lastMsg && now - lastAt < 30) return;
+    lastMsg = text;
+    lastAt = now;
+    try {
+      onWake(text);
+    } catch {
+      // ignore closed stream write
+    }
+  };
+
+  const localListener = (msg) => deliver(msg);
+  roomWakeBus.on(channel, localListener);
+
+  let closed = false;
+  const subAc = new AbortController();
+  const onAbort = () => {
+    closed = true;
+    roomWakeBus.off(channel, localListener);
+    subAc.abort();
+  };
+  if (abortSignal) {
+    if (abortSignal.aborted) {
+      onAbort();
+      return onAbort;
+    }
+    abortSignal.addEventListener('abort', onAbort, { once: true });
+  }
+
+  let cfg = null;
+  try {
+    cfg = getRedisConfig();
+  } catch {
+    cfg = null;
+  }
+
+  if (cfg) {
+    (async () => {
+      try {
+        const res = await fetch(`${cfg.url}/subscribe/${encodeURIComponent(channel)}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfg.token}`,
+            Accept: 'text/event-stream',
+          },
+          signal: subAc.signal,
+        });
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        while (!closed) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            // Upstash SSE format: "message,<channel>,<payload>"
+            if (data.startsWith('message,')) {
+              const firstComma = data.indexOf(',');
+              const secondComma = data.indexOf(',', firstComma + 1);
+              if (secondComma !== -1) {
+                deliver(data.slice(secondComma + 1));
+              }
+            }
+          }
+        }
+      } catch {
+        // Aborted or Upstash subscribe closed cleanly
+      }
+    })();
+  }
+
+  return onAbort;
 }
