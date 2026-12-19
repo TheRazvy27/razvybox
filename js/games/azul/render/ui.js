@@ -72,6 +72,7 @@ export class AzulUI {
         if (ok) {
           await this.mp.pushState(sanitizeAzulStateForNetwork(this.state), item.seq);
           this.renderGame();
+          this.maybeScheduleBot();
         }
       },
       onRemoteState: (data, status) => {

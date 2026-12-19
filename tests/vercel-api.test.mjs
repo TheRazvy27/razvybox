@@ -144,7 +144,41 @@ async function run() {
   const hostPoll2 = await invoke('GET', `/api/rooms/${code}/sync?token=${hostTok}&sinceVersion=2&sinceSeq=0`);
   assert.equal(hostPoll2.json.actions.length, 0, 'Processed actions pruned from queue');
 
-  // 8. Missing Redis credentials on Vercel returns 503
+  // 8. Concurrency stress test: 20 simultaneous actions, state pushes, and syncs
+  const stressPromises = [];
+  for (let i = 0; i < 10; i++) {
+    stressPromises.push(
+      invoke('POST', `/api/rooms/${code}/action`, {
+        clientToken: guestTok,
+        action: { type: 'STRESS_ACT', payload: { idx: i } },
+      })
+    );
+  }
+  for (let i = 0; i < 5; i++) {
+    stressPromises.push(
+      invoke('POST', `/api/rooms/${code}/state`, {
+        clientToken: hostTok,
+        publicState: { gameId: 'whist', phase: 'PLAY_TRICK', stress: i },
+        privateBySeat: { 0: { secret: 'hostOnly' }, 1: { secret: 'guestOnly' } },
+        lastProcessedSeq: 1, // Must NEVER prune newly appended actions with seq > 1!
+      })
+    );
+  }
+  for (let i = 0; i < 5; i++) {
+    stressPromises.push(invoke('GET', `/api/rooms/${code}/sync?token=${guestTok}&sinceVersion=0`));
+  }
+  const stressResults = await Promise.all(stressPromises);
+  assert.ok(stressResults.every((r) => r.status === 200), 'All 20 concurrent requests succeeded');
+
+  const afterStress = await invoke('GET', `/api/rooms/${code}/sync?token=${hostTok}&sinceVersion=0&sinceSeq=1`);
+  assert.equal(afterStress.json.actions.length, 10, `All 10 concurrent actions preserved (got ${afterStress.json.actions.length})`);
+  assert.equal(afterStress.json.version, 7, `Version bumped monotonically to 7 (got ${afterStress.json.version})`);
+  assert.equal(afterStress.json.privateState.secret, 'hostOnly', 'No secret leak after stress');
+
+  const guestAfterStress = await invoke('GET', `/api/rooms/${code}/sync?token=${guestTok}&sinceVersion=0`);
+  assert.equal(guestAfterStress.json.privateState.secret, 'guestOnly', 'Guest still gets only guestOnly secret');
+
+  // 9. Missing Redis credentials on Vercel returns 503
   const prevVercel = process.env.VERCEL;
   process.env.VERCEL = '1';
   try {

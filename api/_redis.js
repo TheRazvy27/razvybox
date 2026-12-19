@@ -1,5 +1,6 @@
 /**
- * Zero-dependency Upstash Redis REST client with in-memory fallback for local unit tests.
+ * Zero-dependency Upstash Redis REST client with atomic hash/counter operations
+ * and an in-memory fallback for local unit tests.
  */
 
 export class MissingRedisCredentialsError extends Error {
@@ -22,6 +23,15 @@ function getMemEntry(key) {
   return entry;
 }
 
+function getOrCreateMemEntry(key) {
+  let entry = getMemEntry(key);
+  if (!entry) {
+    entry = { fields: new Map(), expiresAt: 0 };
+    memStore.set(key, entry);
+  }
+  return entry;
+}
+
 function runMemCommand(cmd) {
   const op = String(cmd[0]).toUpperCase();
   const key = cmd[1];
@@ -29,7 +39,11 @@ function runMemCommand(cmd) {
     return getMemEntry(key) ? 1 : 0;
   }
   if (op === 'DEL') {
-    return memStore.delete(key) ? 1 : 0;
+    let count = 0;
+    for (let i = 1; i < cmd.length; i++) {
+      if (memStore.delete(cmd[i])) count++;
+    }
+    return count;
   }
   if (op === 'EXPIRE') {
     const entry = getMemEntry(key);
@@ -47,19 +61,37 @@ function runMemCommand(cmd) {
     return cmd.slice(2).map((f) => (entry && entry.fields.has(f) ? entry.fields.get(f) : null));
   }
   if (op === 'HSET') {
-    let entry = getMemEntry(key);
-    if (!entry) {
-      entry = { fields: new Map(), expiresAt: 0 };
-      memStore.set(key, entry);
-    }
+    const entry = getOrCreateMemEntry(key);
     let added = 0;
     for (let i = 2; i < cmd.length; i += 2) {
-      const f = cmd[i];
+      const f = String(cmd[i]);
       const v = String(cmd[i + 1]);
       if (!entry.fields.has(f)) added++;
       entry.fields.set(f, v);
     }
     return added;
+  }
+  if (op === 'HINCRBY') {
+    const entry = getOrCreateMemEntry(key);
+    const f = String(cmd[2]);
+    const inc = Number(cmd[3]);
+    const cur = Number(entry.fields.get(f) || '0');
+    const next = cur + inc;
+    entry.fields.set(f, String(next));
+    return next;
+  }
+  if (op === 'HDEL') {
+    const entry = getMemEntry(key);
+    if (!entry) return 0;
+    let count = 0;
+    for (let i = 2; i < cmd.length; i++) {
+      if (entry.fields.delete(String(cmd[i]))) count++;
+    }
+    return count;
+  }
+  if (op === 'HKEYS') {
+    const entry = getMemEntry(key);
+    return entry ? Array.from(entry.fields.keys()) : [];
   }
   if (op === 'HGETALL') {
     const entry = getMemEntry(key);
@@ -84,6 +116,7 @@ export function getRedisConfig() {
 }
 
 export async function redisPipeline(commands) {
+  if (!commands || commands.length === 0) return [];
   const cfg = getRedisConfig();
   if (!cfg) {
     return commands.map((cmd) => ({ result: runMemCommand(cmd) }));
@@ -123,6 +156,15 @@ export async function redisCommand(cmd) {
   const data = await res.json();
   if (data.error) throw new Error(`Upstash Redis command error: ${data.error}`);
   return data.result;
+}
+
+export function pairsToObject(arr) {
+  const out = {};
+  if (!Array.isArray(arr)) return out;
+  for (let i = 0; i < arr.length; i += 2) {
+    out[arr[i]] = arr[i + 1];
+  }
+  return out;
 }
 
 export async function hgetFields(key, fields) {

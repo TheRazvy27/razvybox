@@ -201,8 +201,9 @@ export function getEligibleChancellorSeats(state) {
 export function getShadowChancellorAllowedActors(state) {
   if (state.phase === SC_PHASES.GAME_OVER) return [];
   if (state.phase === SC_PHASES.VOTE) {
+    const votesMap = state.votes || state.votedSeats || {};
     return state.players
-      .filter((p) => p.alive && !state.votes[p.id])
+      .filter((p) => p.alive && !votesMap[p.id])
       .map((p) => p.id);
   }
   if (state.phase === SC_PHASES.LEGISLATIVE_CHANCELLOR) {

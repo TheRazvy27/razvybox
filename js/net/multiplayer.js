@@ -47,6 +47,7 @@ export async function refreshSharedServerInfo() {
 export async function startSharedTunnel() {
   const res = await fetch('/api/tunnel/start', {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
@@ -60,6 +61,7 @@ export async function startSharedTunnel() {
 export async function stopSharedTunnel() {
   const res = await fetch('/api/tunnel/stop', {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
@@ -95,6 +97,11 @@ export class MultiplayerClient {
     this.connected = false;
     this._pollTimer = null;
     this._stopped = true;
+    this._pendingPush = null;
+    this._pushDraining = false;
+    this._pushWaiters = [];
+    this._actionWatchdogTimer = null;
+    this._forceResyncNextPoll = false;
     this._onVisChange = () => {
       if (!this._stopped) this._schedulePoll(100);
     };
@@ -145,6 +152,7 @@ export class MultiplayerClient {
   async createRoom(name, gameId = 'carcassonne') {
     const res = await fetch('/api/rooms', {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, gameId }),
     });
@@ -157,8 +165,9 @@ export class MultiplayerClient {
     this.seatIndex = 0;
     this.name = name;
     this.lobby = data.lobby;
-    this.version = data.lobby.version || 0;
+    this.version = 0;
     this.lastSeq = 0;
+    this._pendingPush = null;
     this.saveSession();
     this.startPolling();
     return data;
@@ -168,6 +177,7 @@ export class MultiplayerClient {
     const cleanCode = String(code || '').trim().toUpperCase();
     const res = await fetch(`/api/rooms/${cleanCode}/join`, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, reconnectToken }),
     });
@@ -181,6 +191,8 @@ export class MultiplayerClient {
     this.name = name;
     this.lobby = data.lobby;
     this.version = 0;
+    this.lastSeq = 0;
+    this._forceResyncNextPoll = true;
     this.saveSession();
     this.startPolling();
     return data;
@@ -190,11 +202,16 @@ export class MultiplayerClient {
     if (!this.roomCode || !this.clientToken) return null;
     const res = await fetch(`/api/rooms/${this.roomCode}/lobby`, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clientToken: this.clientToken, ...payload }),
     });
     const data = await res.json();
     if (res.ok && data.lobby) {
+      if (data.lobby.gameId && data.lobby.gameId !== this.gameId) {
+        this.version = 0;
+        this.lastSeq = 0;
+      }
       this.lobby = data.lobby;
       this.gameId = data.lobby.gameId || this.gameId;
       if (this.callbacks.onLobbyUpdate) this.callbacks.onLobbyUpdate(data.lobby);
@@ -207,8 +224,11 @@ export class MultiplayerClient {
    */
   async startMatch(statePayload) {
     if (this.role !== 'host') return null;
+    this._pendingPush = null;
+    this.lastSeq = 0;
     const res = await fetch(`/api/rooms/${this.roomCode}/start`, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clientToken: this.clientToken, ...statePayload }),
     });
@@ -221,36 +241,89 @@ export class MultiplayerClient {
 
   async submitAction(type, payload = {}) {
     if (!this.roomCode || !this.clientToken) return null;
+    const versionBefore = this.version;
     const res = await fetch(`/api/rooms/${this.roomCode}/action`, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         clientToken: this.clientToken,
         action: { type, payload },
       }),
     });
-    return res.json();
+    const data = await res.json();
+    // Guest action watchdog: if no state bump arrives within 2.5s, force an immediate re-sync
+    if (this.role !== 'host' && !this._stopped) {
+      if (this._actionWatchdogTimer) clearTimeout(this._actionWatchdogTimer);
+      this._actionWatchdogTimer = setTimeout(() => {
+        this._actionWatchdogTimer = null;
+        if (!this._stopped && this.version === versionBefore) {
+          this._forceResyncNextPoll = true;
+          this._schedulePoll(20);
+        }
+      }, 2500);
+    }
+    return data;
   }
 
   /**
-   * Host-only: publish updated state (`{ state }` or `{ publicState, privateBySeat }`).
+   * Host-only: serialized async push queue (always pushes latest state, retries transient errors).
    */
-  async pushState(statePayload, lastProcessedSeq = 0) {
-    if (this.role !== 'host' || !this.roomCode) return null;
-    const res = await fetch(`/api/rooms/${this.roomCode}/state`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        clientToken: this.clientToken,
-        ...statePayload,
-        lastProcessedSeq,
-      }),
+  pushState(statePayload, lastProcessedSeq = 0) {
+    if (this.role !== 'host' || !this.roomCode) return Promise.resolve(null);
+    const mergedSeq = Math.max(this._pendingPush?.lastProcessedSeq || 0, lastProcessedSeq || 0);
+    this._pendingPush = { statePayload, lastProcessedSeq: mergedSeq };
+    return new Promise((resolve) => {
+      this._pushWaiters.push(resolve);
+      if (!this._pushDraining) {
+        this._drainPushQueue();
+      }
     });
-    const data = await res.json();
-    if (res.ok && data.version) {
-      this.version = data.version;
+  }
+
+  async _drainPushQueue() {
+    this._pushDraining = true;
+    let lastResult = null;
+    try {
+      while (this._pendingPush && this.role === 'host' && this.roomCode) {
+        const job = this._pendingPush;
+        this._pendingPush = null;
+        let ok = false;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const res = await fetch(`/api/rooms/${this.roomCode}/state`, {
+              method: 'POST',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                clientToken: this.clientToken,
+                ...job.statePayload,
+                lastProcessedSeq: job.lastProcessedSeq,
+              }),
+            });
+            const data = await res.json();
+            if (res.ok) {
+              if (data.version) this.version = data.version;
+              lastResult = data;
+              ok = true;
+              break;
+            }
+            console.warn(`[Multiplayer] pushState failed (HTTP ${res.status}):`, data?.error);
+          } catch (err) {
+            console.warn('[Multiplayer] pushState network error:', err?.message || err);
+          }
+          await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        }
+        if (!ok && this.callbacks.onConnectionChange) {
+          this.callbacks.onConnectionChange(false);
+        }
+      }
+    } finally {
+      this._pushDraining = false;
+      const waiters = this._pushWaiters;
+      this._pushWaiters = [];
+      for (const fn of waiters) fn(lastResult);
     }
-    return data;
   }
 
   startPolling() {
@@ -263,6 +336,9 @@ export class MultiplayerClient {
     this._stopped = true;
     if (this._pollTimer) clearTimeout(this._pollTimer);
     this._pollTimer = null;
+    if (this._actionWatchdogTimer) clearTimeout(this._actionWatchdogTimer);
+    this._actionWatchdogTimer = null;
+    this._pendingPush = null;
     document.removeEventListener('visibilitychange', this._onVisChange);
   }
 
@@ -275,7 +351,9 @@ export class MultiplayerClient {
   async _pollOnce() {
     if (this._stopped || !this.roomCode) return;
     try {
-      const url = `/api/rooms/${this.roomCode}/sync?token=${encodeURIComponent(this.clientToken)}&sinceVersion=${this.version}&sinceSeq=${this.lastSeq}`;
+      const reqVersion = this._forceResyncNextPoll ? 0 : this.version;
+      this._forceResyncNextPoll = false;
+      const url = `/api/rooms/${this.roomCode}/sync?token=${encodeURIComponent(this.clientToken)}&sinceVersion=${reqVersion}&sinceSeq=${this.lastSeq}`;
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) {
         this.connected = false;

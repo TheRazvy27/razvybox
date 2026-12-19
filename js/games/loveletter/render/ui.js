@@ -83,6 +83,7 @@ export class LoveLetterUI {
         if (ok) {
           await this.mp.pushState(sanitizeLoveLetterStateForNetwork(this.state), item.seq);
           this.renderGame();
+          this.maybeScheduleBot();
         }
       },
       onRemoteState: (data, status) => {

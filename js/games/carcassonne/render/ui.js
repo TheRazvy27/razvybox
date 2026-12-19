@@ -80,6 +80,7 @@ export class CarcassonneUI {
     this.lastActiveSeat = -1;
     this.activeDrawerTab = null;
     this._keyHandler = null;
+    this._ac = new AbortController();
     this._unsubGfx = onGfxQualityChange(() => {
       if (!this._destroyed) {
         this._updateGfxBtn();
@@ -136,6 +137,7 @@ export class CarcassonneUI {
 
   destroy() {
     this._destroyed = true;
+    if (this._ac) this._ac.abort();
     if (this.botTimer) clearTimeout(this.botTimer);
     if (this.autoSkipTimer) clearTimeout(this.autoSkipTimer);
     this.mp.stopPolling();
@@ -329,14 +331,15 @@ export class CarcassonneUI {
   }
 
   _initSetupScreen() {
+    const sig = { signal: this._ac.signal };
     this._renderSetupPlayers();
     this._renderSetupExpansions();
     this._updateTileCounter();
 
-    document.getElementById('mode-local').addEventListener('click', () => this._setSetupMode('local'));
-    document.getElementById('mode-host').addEventListener('click', () => this._setSetupMode('host'));
-    document.getElementById('mode-join').addEventListener('click', () => this._setSetupMode('join'));
-    document.getElementById('btn-leave-lobby').addEventListener('click', () => this._leaveLobby());
+    document.getElementById('mode-local').addEventListener('click', () => this._setSetupMode('local'), sig);
+    document.getElementById('mode-host').addEventListener('click', () => this._setSetupMode('host'), sig);
+    document.getElementById('mode-join').addEventListener('click', () => this._setSetupMode('join'), sig);
+    document.getElementById('btn-leave-lobby').addEventListener('click', () => this._leaveLobby(), sig);
 
     document.getElementById('btn-join-room').addEventListener('click', async () => {
       const code = document.getElementById('input-join-code').value.trim().toUpperCase();
@@ -349,26 +352,26 @@ export class CarcassonneUI {
       } catch (err) {
         errEl.textContent = err.message;
       }
-    });
+    }, sig);
 
     document.getElementById('btn-copy-invite').addEventListener('click', () => {
       this._shareOrCopyUrl(this.mp.getInviteUrl(false), 'btn-copy-invite');
-    });
+    }, sig);
     document.getElementById('btn-copy-lan').addEventListener('click', () => {
       this._shareOrCopyUrl(this.mp.getInviteUrl(true), 'btn-copy-lan');
-    });
+    }, sig);
 
     document.getElementById('btn-lobby-add-seat').addEventListener('click', () => {
       if (this.mp.lobby) {
         const maxP = getMaxPlayersForCarcassonne(this.setupExpansions);
         this.mp.updateLobby({ seatCount: Math.min(maxP, this.mp.lobby.seats.length + 1) });
       }
-    });
+    }, sig);
     document.getElementById('btn-lobby-rem-seat').addEventListener('click', () => {
       if (this.mp.lobby) {
         this.mp.updateLobby({ seatCount: Math.max(2, this.mp.lobby.seats.length - 1) });
       }
-    });
+    }, sig);
 
     document.getElementById('btn-add-player').addEventListener('click', () => {
       const maxP = getMaxPlayersForCarcassonne(this.setupExpansions);
@@ -381,13 +384,13 @@ export class CarcassonneUI {
       }
       this.setupPlayers.push({ name: `Bot ${idx + 1}`, isBot: true, colorIndex: nextColor });
       this._renderSetupPlayers();
-    });
+    }, sig);
 
     document.getElementById('btn-remove-player').addEventListener('click', () => {
       if (this.setupPlayers.length <= 2) return;
       this.setupPlayers.pop();
       this._renderSetupPlayers();
-    });
+    }, sig);
 
     document.getElementById('btn-start-game').addEventListener('click', async () => {
       const seedInput = document.getElementById('input-seed').value.trim();
@@ -399,7 +402,7 @@ export class CarcassonneUI {
       if (this.mp.roomCode && this.mp.role === 'host') {
         const seats = this.mp.lobby.seats.map((s) => ({
           name: s.name,
-          isBot: s.isBot,
+          isBot: !!s.isBot || !s.claimed,
           colorIndex: s.colorIndex,
         }));
         const gameState = createGameState({
@@ -419,7 +422,7 @@ export class CarcassonneUI {
         };
         this.startMatch(createGameState(config), false);
       }
-    });
+    }, sig);
 
     const resumeBtn = document.getElementById('btn-resume-save');
     if (hasAutosave('carcassonne')) {
@@ -749,6 +752,7 @@ export class CarcassonneUI {
           this.refreshUI();
         }
       } else {
+        this.viewport.selectedGhost = null;
         this.mp.submitAction(type, payload);
         this.activeRot = 0;
         this.abbeyMode = false;
@@ -1005,6 +1009,7 @@ export class CarcassonneUI {
           run: wrapped,
         });
       }
+      return btn;
     };
 
     const remRiver = s.remainingRiver !== undefined ? s.remainingRiver : s.riverDeck.length;
@@ -1109,7 +1114,11 @@ export class CarcassonneUI {
         );
       }
 
-      addAction('Skip Figure / Action [Space]', 'SKIP_FIGURE', {}, () => skipFigureAction(s));
+      const skipBtn = addAction('End Turn / Skip [Space]', 'SKIP_FIGURE', {}, () => skipFigureAction(s));
+      if (skipBtn) {
+        skipBtn.id = 'btn-skip-action';
+        skipBtn.classList.add('btn-primary');
+      }
     } else if (s.phase === PHASES.TOWER_CAPTURE && s.pendingTowerPos) {
       const tile = getTile(s.board, s.pendingTowerPos.x, s.pendingTowerPos.y);
       const targets = getTowerCaptureTargets(s, s.pendingTowerPos.x, s.pendingTowerPos.y, tile.towerHeight);

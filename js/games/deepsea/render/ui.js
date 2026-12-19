@@ -70,6 +70,7 @@ export class DeepSeaUI {
         if (ok) {
           await this.mp.pushState(sanitizeDeepSeaStateForNetwork(this.state), item.seq);
           this.renderGame();
+          this.maybeScheduleBot();
         }
       },
       onRemoteState: (data, status) => {

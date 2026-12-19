@@ -73,6 +73,7 @@ export class HanabiUI {
         if (ok) {
           await this.mp.pushState(sanitizeHanabiStateForNetwork(this.state), item.seq);
           this.renderGame();
+          this.maybeScheduleBot();
         }
       },
       onRemoteState: (data, status) => {

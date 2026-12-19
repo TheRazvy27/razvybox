@@ -131,13 +131,19 @@ export function getSignalIntruderAllowedActors(state) {
     return active.map((p) => p.seatIndex);
   }
   if (state.phase === SI_PHASES.ACCUSATION_VOTE && state.accusation) {
+    const voted = state.accusation.votes
+      ? (seat) => !!state.accusation.votes[seat]
+      : (seat) => Array.isArray(state.accusation.votedSeats) && state.accusation.votedSeats.includes(seat);
     return active
-      .filter((p) => p.seatIndex !== state.accusation.targetSeat && !state.accusation.votes[p.seatIndex])
+      .filter((p) => p.seatIndex !== state.accusation.targetSeat && !voted(p.seatIndex))
       .map((p) => p.seatIndex);
   }
   if (state.phase === SI_PHASES.FINAL_VOTE) {
+    const voted = state.finalVotes
+      ? (seat) => state.finalVotes[seat] !== undefined
+      : (seat) => Array.isArray(state.finalVotedSeats) && state.finalVotedSeats.includes(seat);
     return active
-      .filter((p) => !state.finalVotes[p.seatIndex])
+      .filter((p) => !voted(p.seatIndex))
       .map((p) => p.seatIndex);
   }
   if (state.phase === SI_PHASES.REVEAL) {

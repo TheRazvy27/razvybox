@@ -74,6 +74,7 @@ export class SkullUI {
         if (ok) {
           await this.mp.pushState(sanitizeSkullStateForNetwork(this.state), item.seq);
           this.renderGame();
+          this.maybeScheduleBot();
         }
       },
       onRemoteState: (data, status) => {
@@ -309,7 +310,7 @@ export class SkullUI {
       this.root.querySelector('#skl-lobby-start').onclick = async () => {
         const players = lobby.seats.map((s) => {
           const pal = PLAYER_PALETTE[s.colorIndex ?? 0] || PLAYER_PALETTE[0];
-          return { name: s.name, isBot: !!s.isBot, color: pal.color, colorName: pal.name };
+          return { name: s.name, isBot: !!s.isBot || !s.claimed, color: pal.color, colorName: pal.name };
         });
         this.state = createSkullState({ players });
         this.mode = 'game';
